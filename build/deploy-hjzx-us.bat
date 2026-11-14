@@ -134,6 +134,29 @@ if errorlevel 1 (
     echo [ERROR] Failed to upload remote-deploy.sh
     exit /b 1
 )
+
+REM Server-side maintenance scripts (build/aws/). Uploaded every run so the
+REM copies in /opt/nakama stay identical to the repo.
+scp %SSH_OPTS% "%~dp0aws\common.sh" %SSH_HOST%:%REMOTE_DIR%/common.sh
+if errorlevel 1 (
+    echo [ERROR] Failed to upload aws/common.sh
+    exit /b 1
+)
+scp %SSH_OPTS% "%~dp0aws\update_nakama.sh" %SSH_HOST%:%REMOTE_DIR%/update_nakama.sh
+if errorlevel 1 (
+    echo [ERROR] Failed to upload aws/update_nakama.sh
+    exit /b 1
+)
+scp %SSH_OPTS% "%~dp0aws\restart_nakama.sh" %SSH_HOST%:%REMOTE_DIR%/restart_nakama.sh
+if errorlevel 1 (
+    echo [ERROR] Failed to upload aws/restart_nakama.sh
+    exit /b 1
+)
+ssh %SSH_OPTS% %SSH_HOST% "chmod 755 %REMOTE_DIR%/common.sh %REMOTE_DIR%/update_nakama.sh %REMOTE_DIR%/restart_nakama.sh"
+if errorlevel 1 (
+    echo [ERROR] Failed to chmod the maintenance scripts
+    exit /b 1
+)
 echo.
 
 REM ---------- 3) Pull and restart on the server ----------

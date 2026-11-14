@@ -22,6 +22,8 @@ build\deploy-hjzx-us.bat --version 1.0.2
 | 只改了 compose（如健康检查） | `build\deploy-hjzx-us.bat --skip-build` |
 | 只看用法 | `build\deploy-hjzx-us.bat --help` |
 | 只想构建推送，不动服务器 | `build\build-hjzx-us.bat --version 1.0.2` |
+| 已在服务器上，只想拉最新镜像并安全重启 | `bash /opt/nakama/update_nakama.sh` |
+| 已在服务器上，只想重启容器 | `bash /opt/nakama/restart_nakama.sh` |
 
 脚本流程：构建并推送镜像 → 上传 compose 与 `local.yml` → 服务器 `pull` + `up -d` →
 轮询健康检查 → 打印镜像、版本号、容器内 Lua 模块与模板表数量。
@@ -95,7 +97,11 @@ RDS：`PubliclyAccessible=false`、`DeletionProtection=true`、备份保留 7 �
 ```
 /opt/nakama/
 ├── docker-compose.yml        服务定义（仓库 build/docker-compose.prod.yml）
-└── local.yml                 Nakama 配置（权限 600，含数据库口令与各密钥）
+├── local.yml                 Nakama 配置（权限 600，含数据库口令与各密钥）
+├── common.sh                 运维脚本公共函数（仓库 build/aws/common.sh）
+├── update_nakama.sh          拉镜像 + 重建 + 健康检查 + 失败回退（build/aws/）
+├── restart_nakama.sh         只重启容器（build/aws/）
+└── backups/                  配置备份 local-<时间>.yml；--backup 时另有 gamedb-<时间>.dump
 ```
 
 容器内 `/nakama/data/` 的内容**全部来自镜像**（见 `build/Dockerfile`）：
@@ -196,6 +202,38 @@ ssh -i ~/.nakama-deploy/game-app-key.pem ec2-user@13.221.177.184 \
 >
 > 与 `git rev-parse --short HEAD` 对比。当前线上是 `1.0.1+c442137b`。
 
+#### 5.1.1 服务器上的 `update_nakama.sh` / `restart_nakama.sh`
+
+仓库 `build/aws/` 下的三个脚本会随 `deploy-hjzx-us.bat` 一起上传到 `/opt/nakama/`，
+也可以 SSH 上去直接执行：
+
+```bash
+cd /opt/nakama
+bash update_nakama.sh            # 拉 :latest -> 重建 -> 健康检查，失败自动回退
+bash update_nakama.sh --backup   # 同上，更新前 pg_dump 备份 RDS（大库很慢）
+bash restart_nakama.sh           # 只重启容器，不拉镜像、不改配置
+```
+
+`update_nakama.sh` 的流程：
+
+1. 备份 `local.yml` 到 `/opt/nakama/backups/local-<时间>.yml`（目录 700、文件 600）。
+2. 记录当前容器所用镜像 ID，然后 `docker compose pull nakama`；拉取失败直接退出，旧容器不动。
+3. 默认**跳过数据库备份**：RDS 自带 7 天自动备份，且大库 `pg_dump` 可能非常久。
+   `--backup` 时从 `local.yml` 的 `database.address` 解析 RDS 连接（口令不打印、不落日志），
+   用宿主机 `pg_dump` 生成 `backups/gamedb-<时间>.dump`，备份前会检查剩余磁盘空间。
+4. `compose stop` 后用新镜像 `up -d --force-recreate`，等待健康检查（最多 200 秒，
+   覆盖 compose 里 90 秒的 `start_period`）；能识别 `unhealthy`、自动重启（`RestartCount`
+   增加）和超时三种失败。
+5. 失败自动回退：用更新前的镜像 ID 生成临时 override 文件重建容器，并恢复上一次的
+   `local.yml` 备份。回退成功退出码为 1，回退也失败为 3，两种情况都需要人工跟进。
+6. 全程不含 `down -v`、`prune`、删卷之类的破坏性命令。
+
+`restart_nakama.sh` 只执行 `docker compose restart nakama`，以重启前的 `RestartCount`
+为基线等待健康检查；失败时立即打印容器状态和最近 200 行日志。
+
+> 两个脚本都会先校验 `/opt/nakama/local.yml` 是**文件**而不是目录，并固定 compose
+> 项目目录，避免从其他目录执行时项目名漂移。
+
 ### 5.2 更新配置 `local.yml`
 
 改本机 `bundle/data/local.yml` → 上传到 `/opt/nakama/local.yml` → 重建容器：
@@ -241,7 +279,7 @@ ssh -i ~/.nakama-deploy/game-app-key.pem ec2-user@13.221.177.184 \
 
 #### 5.3.1 支付相关的模板表（首充 / 月卡）
 
-`PayOrder` 接口依赖 `TplPay`、`TplFirstCharge`、`TplReward` 三张表。上线顺序不能反：
+`PayVerifyOrder`（订单校验）+ `PayClaimReward`（请求奖励）两个接口依赖 `TplPay`、`TplFirstCharge`、`TplReward` 三张表。上线顺序不能反：
 
 1. 发镜像（`data/TplPay.json`、`data/TplFirstCharge.json`、`data/TplReward.json` 已在镜像里）。
 2. **再往 DB 的 `Tpl` 集合写这三份内容**，否则线上仍然用 DB 里的旧数据：
@@ -260,6 +298,11 @@ SELECT key, length(value) FROM storage WHERE collection = 'Tpl' ORDER BY key;
 
 > 排查口诀：`1002` 是 SF 校验没过（多半 token 或商品 ID 不对）；`1004` 是
 > `Tpl` 里没有这个 `googleId`；奖励为 0 但有 `领取成功` 是 `TplReward` 少了奖励行。
+
+> ⚠️ 测试用接口 `PayTestVerifyOrder`（`POST /v2/game/pay/test_verify`）可跳过 SF
+> 校验直接生成订单，仅在 `runtime.env` 配置 `PAY_ALLOW_TEST_VERIFY=1` 时开放。
+> **线上 `local.yml` 绝对不能配置该项**，否则客户端可伪造订单白拿奖励；未开启时
+> 接口返回 `1006`。
 
 ### 5.4 首次部署 / 更换服务器
 
@@ -285,6 +328,12 @@ ssh -i $DEPLOY/game-app-key.pem ec2-user@13.221.177.184 \
 | `build-hjzx-us.bat` | 只构建并推送镜像（`deploy-hjzx-us.bat` 会调用它） |
 | `remote-deploy.sh` | 在 EC2 上执行的远端步骤，被上传到 `/tmp` 后运行 |
 | `docker-compose.prod.yml` | 生产 compose，上传后即服务器上的 `/opt/nakama/docker-compose.yml` |
+| `aws/common.sh` | 服务器运维脚本公共函数，上传到 `/opt/nakama/common.sh` |
+| `aws/update_nakama.sh` | 服务器上更新 Nakama（含自动回退），上传到 `/opt/nakama/` |
+| `aws/restart_nakama.sh` | 服务器上只重启 Nakama，上传到 `/opt/nakama/` |
+
+`deploy-hjzx-us.bat` 除 compose 与 `local.yml` 外，还会把 `build/aws/` 下三个脚本
+上传到 `/opt/nakama/`，保证服务器上的运维脚本与仓库一致。
 
 `remote-deploy.sh` 做的事：检查 `local.yml` 是文件（**不是目录**）→ `chmod 600` →
 `docker compose pull` → `up -d` → 轮询健康检查（最多 150 秒）→ 打印镜像、版本号、
@@ -357,9 +406,9 @@ ssh -i C:\Users\Administrator\.nakama-deploy\game-app-key.pem ec2-user@13.221.17
 ```bash
 # A. 把安全组更新到当前出口 IP（22 端口）
 MYIP=$(curl -s ifconfig.me)
-aws ec2 revoke-security-group-ingress --region us-east-1 --group-id sg-098d10e23337e0812 \
+aws ec2 revoke-security-group-ingress --profile hhxj --region us-east-1 --group-id sg-098d10e23337e0812 \
   --ip-permissions '[{"IpProtocol":"tcp","FromPort":22,"ToPort":22,"IpRanges":[{"CidrIp":"<旧IP>/32"}]}]'
-aws ec2 authorize-security-group-ingress --region us-east-1 --group-id sg-098d10e23337e0812 \
+aws ec2 authorize-security-group-ingress --profile hhxj --region us-east-1 --group-id sg-098d10e23337e0812 \
   --ip-permissions "[{\"IpProtocol\":\"tcp\",\"FromPort\":22,\"ToPort\":22,\"IpRanges\":[{\"CidrIp\":\"$MYIP/32\"}]}]"
 ```
 
