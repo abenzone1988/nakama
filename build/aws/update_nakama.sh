@@ -5,7 +5,7 @@
 # 流程：备份 local.yml -> 记录旧镜像 -> docker compose pull -> 重建容器
 #       -> 等待健康检查；失败时自动回退到旧镜像和上一次的配置。
 #
-# 默认不备份数据库：RDS 自带 7 天自动备份，且大库 pg_dump 可能非常久。
+# 默认不备份数据库：RDS 自带 14 天自动备份，且大库 pg_dump 可能非常久。
 # 确实需要时加 --backup。
 
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -17,7 +17,7 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       echo '用法: bash update_nakama.sh [--backup]'
       echo '  --backup  更新前用 pg_dump 备份 RDS 数据库（自定义格式）。'
-      echo '            数据量大时耗时很长；默认跳过（RDS 有 7 天自动备份）。'
+      echo '            数据量大时耗时很长；默认跳过（RDS 有 14 天自动备份）。'
       exit 0
       ;;
     *) echo "未知参数：$1" >&2; exit 2 ;;
@@ -154,7 +154,7 @@ if $WITH_DB_BACKUP; then
   echo "数据库备份完成，耗时 $((SECONDS - START)) 秒：$DB_BACKUP"
   echo "恢复方式：PGPASSWORD=<口令> pg_restore -h $DB_HOST -U $DB_USER -d $DB_NAME --clean --if-exists < $DB_BACKUP"
 else
-  echo '已跳过数据库备份（默认行为；RDS 有 7 天自动备份）。'
+  echo '已跳过数据库备份（默认行为；RDS 有 14 天自动备份）。'
   echo '确实需要时执行：bash update_nakama.sh --backup'
 fi
 
