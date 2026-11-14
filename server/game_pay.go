@@ -54,6 +54,10 @@ const (
 	sevenDayAdvCardKey       = "SevenDayAdvCard"
 	purchaseMarkerCollection = "Purchase"
 
+	// sfCheckTestOrderCode SF 对 Google 测试购买（沙盒/许可测试账号）返回的 code。
+	// 产品要求：测试订单同样放行，便于联调和验收；真实用户不会命中该分支。
+	sfCheckTestOrderCode = -3
+
 	// 响应码
 	payCodeOK             = 0
 	payCodePurchased      = 1001 // 首充已购买过（订单已记录，不重复发货）
@@ -146,7 +150,14 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 			zap.Error(err))
 		return &game.PayVerifyOrderResponse{Code: payCodeVerifyFailed, Msg: "订单校验失败"}, nil
 	}
-	if checkResp.Code != 0 {
+	if checkResp.Code == sfCheckTestOrderCode {
+		// 测试订单：SF 不提供正式校验，按产品要求放行，订单环境记为 SANDBOX。
+		s.logger.Warn("支付订单为 SF 测试订单，按校验通过处理",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID),
+			zap.String("order_id", in.GetOrderId()),
+			zap.String("msg", checkResp.Msg))
+	} else if checkResp.Code != 0 {
 		s.logger.Warn("支付订单校验未通过",
 			zap.String("user_id", userID.String()),
 			zap.String("product_id", productID),
@@ -164,9 +175,10 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 		"productKey": productKey,
 		"orderCode":  checkResp.Code,
 		"checkMsg":   checkResp.Msg,
+		"testOrder":  checkResp.Code == sfCheckTestOrderCode,
 	})
 	environment := api.StoreEnvironment_PRODUCTION
-	if in.GetIsTest() {
+	if in.GetIsTest() || checkResp.Code == sfCheckTestOrderCode {
 		environment = api.StoreEnvironment_SANDBOX
 	}
 	if _, err = upsertPurchases(ctx, s.db, []*storagePurchase{{
