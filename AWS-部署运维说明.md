@@ -391,6 +391,54 @@ ssh -i ~/.nakama-deploy/game-app-key.pem ec2-user@13.221.177.184 \
 > 脚本静默失效。改完用 `docker compose config` 复核，注意它输出的是**未还原**的形式
 > （仍是 `$$`），实际创建容器时才还原成 `$`。
 
+### 5.7 备份与恢复（AWS Backup + RDS PITR）
+
+| 项目 | 配置 |
+|---|---|
+| AWS Backup 保管库 | `game-backup-vault`（us-east-1） |
+| 备份计划 | `game-daily-backup` · 每天 19:00 UTC（北京时间 03:00） |
+| 保留期 | 14 天，到期自动删除 |
+| 覆盖资源 | RDS `game-prod-pg`、EC2 根卷 `vol-08a6bcb6d0d628c08` |
+| 服务角色 | `game-backup-role`（挂 `AWSBackupServiceRolePolicyForBackup` / `ForRestores`） |
+| RDS 自动备份 | 保留 14 天，支持时间点恢复（PITR） |
+
+> AWS Backup 的 RDS 快照和 RDS 自动备份是两套独立机制：前者每天留一份可长期保留的
+> 快照，后者提供任意时间点恢复能力。两者都在，恢复时优先用 PITR。
+
+查看备份任务、手动触发一次：
+
+```bash
+# 最近的备份任务
+aws backup list-backup-jobs --profile hhxj --region us-east-1 \
+  --query "BackupJobs[].{Id:BackupJobId,Resource:ResourceArn,State:State,Created:CreationDate}" --output table
+
+# 手动备份 RDS（EBS 同理，把 resource-arn 换成 volume ARN）
+aws backup start-backup-job --profile hhxj --region us-east-1 \
+  --backup-vault-name game-backup-vault \
+  --resource-arn arn:aws:rds:us-east-1:581237505531:db:game-prod-pg \
+  --iam-role-arn arn:aws:iam::581237505531:role/game-backup-role
+```
+
+**恢复 RDS（PITR，最快）**：
+
+```bash
+aws rds restore-db-instance-to-point-in-time --profile hhxj --region us-east-1 \
+  --source-db-instance-identifier game-prod-pg \
+  --target-db-instance-identifier game-prod-pg-restore \
+  --restore-time 2026-11-14T03:30:00Z \
+  --db-instance-class db.t3.medium \
+  --db-subnet-group-name game-pg-subnet \
+  --vpc-security-group-ids sg-087f36cbceabb3c8e
+```
+
+恢复出来的是**新实例**，确认数据后再把 `local.yml` 的 `database.address` 指向它并重启
+Nakama；不要直接删除原实例。从快照恢复用 `restore-db-instance-from-db-snapshot`。
+
+**恢复 EC2 根卷**：AWS Backup 控制台找到对应恢复点 → Restore → 生成新 EBS 卷 →
+停止实例、detach 旧卷、把新卷挂到 `/dev/xvda`、启动；或直接从快照创建 AMI 起新实例。
+
+> 建议每季度演练一次：PITR 到 `game-prod-pg-restore`，确认数据正常后再删除临时实例。
+
 ---
 
 ## 6. 三种访问方式
