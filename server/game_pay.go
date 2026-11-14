@@ -23,6 +23,12 @@ import (
 // 客户端 CheckUser = NoCheck：SF SDK 不做 Google 订单校验，回调里把 purchaseToken
 // 原样交给客户端，由本服务端代校验、写订单、发货。校验手段是 SF 的谷歌校验接口，
 // 只认 packageName + productId + token，不需要 Google service account 凭证。
+//
+// 校验与发货拆成两个接口：
+//  1. PayVerifyOrder：调 SF 校验订单并写入 purchase 表，不发货；
+//  2. PayClaimReward：凭已校验的订单发货，以及首充/月卡的每日领取。
+//
+// 发货前必须能在 purchase 表查到属于当前用户的订单，防止跳过校验直接领奖。
 const (
 	// sfCheckOrderURL SF 谷歌订单校验地址（香港主体）。
 	// 主体迁移到大陆时改为 https://google.sfgames.io/googlepay/checkOrder2
@@ -51,10 +57,11 @@ const (
 	// 响应码
 	payCodeOK             = 0
 	payCodePurchased      = 1001 // 首充已购买过（订单已记录，不重复发货）
-	payCodeVerifyFailed   = 1002 // 订单校验失败
+	payCodeVerifyFailed   = 1002 // 订单校验失败或发货前未校验
 	payCodeCannotClaim    = 1003 // 当前不可领取
 	payCodeProductUnknown = 1004 // 商品未配置
 	payCodeInternal       = 1005 // 服务端内部错误
+	payCodeTestDisabled   = 1006 // 测试校验接口未开启
 )
 
 var (
@@ -64,30 +71,39 @@ var (
 
 // ---------------- 对外入口 ----------------
 
-// PayOrder 支付订单统一入口：支付校验发货 / 首充每日领取 / 月卡每日领取。
-func (s *ApiServer) PayOrder(ctx context.Context, in *game.PayOrderRequest) (*game.PayOrderResponse, error) {
+// PayVerifyOrder 订单校验入口：调 SF 校验订单并落库，不发货。
+func (s *ApiServer) PayVerifyOrder(ctx context.Context, in *game.PayVerifyOrderRequest) (*game.PayVerifyOrderResponse, error) {
 	userID, _ := ctx.Value(ctxUserIDKey{}).(uuid.UUID)
 	if userID == uuid.Nil {
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "未登录"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeInternal, Msg: "未登录"}, nil
+	}
+	return s.payVerify(ctx, userID, in)
+}
+
+// PayClaimReward 请求奖励入口：支付订单发货 / 首充每日领取 / 月卡每日领取。
+func (s *ApiServer) PayClaimReward(ctx context.Context, in *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error) {
+	userID, _ := ctx.Value(ctxUserIDKey{}).(uuid.UUID)
+	if userID == uuid.Nil {
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "未登录"}, nil
 	}
 
 	switch in.GetAction() {
-	case game.PayOrderRequest_PAY_CLAIM_FIRST_CHARGE:
+	case game.PayClaimRewardRequest_CLAIM_ACTION_FIRST_CHARGE:
 		return s.payClaimFirstCharge(ctx, userID, in)
-	case game.PayOrderRequest_PAY_CLAIM_CARD:
+	case game.PayClaimRewardRequest_CLAIM_ACTION_CARD:
 		return s.payClaimCard(ctx, userID, in)
 	default:
-		return s.payVerify(ctx, userID, in)
+		return s.payDeliver(ctx, userID, in)
 	}
 }
 
-// ---------------- 支付校验发货 ----------------
+// ---------------- 订单校验 ----------------
 
-func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.PayOrderRequest) (*game.PayOrderResponse, error) {
+func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.PayVerifyOrderRequest) (*game.PayVerifyOrderResponse, error) {
 	productID := strings.TrimSpace(in.GetProductId())
 	token := strings.TrimSpace(in.GetPurchaseToken())
 	if productID == "" || token == "" {
-		return &game.PayOrderResponse{Code: payCodeVerifyFailed, Msg: "订单参数缺失"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeVerifyFailed, Msg: "订单参数缺失"}, nil
 	}
 
 	productKey, ok := s.findPayProduct(productID)
@@ -95,21 +111,21 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 		s.logger.Warn("支付商品未配置",
 			zap.String("user_id", userID.String()),
 			zap.String("product_id", productID))
-		return &game.PayOrderResponse{Code: payCodeProductUnknown, Msg: "商品未配置"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeProductUnknown, Msg: "商品未配置"}, nil
 	}
 
-	// 幂等：同一 purchaseToken 只发货一次
+	// 幂等：同一 purchaseToken 已发货则直接返回，避免重复校验外部接口
 	markerKey := purchaseMarkerKey(token)
 	delivered, err := s.purchaseMarkerExists(ctx, userID, markerKey)
 	if err != nil {
 		s.logger.Error("读取支付发货标记失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 	if delivered {
-		s.logger.Info("支付订单已发货，忽略重复请求",
+		s.logger.Info("支付订单已发货，忽略重复校验",
 			zap.String("user_id", userID.String()),
 			zap.String("product_id", productID))
-		return s.payStateResponse(ctx, userID, payCodeOK, "已发货")
+		return payVerifyOKResponse(productID, productKey, token, true), nil
 	}
 
 	// 包名不符只告警：校验接口本身绑定 packageName + productId + token，包名不对会校验失败
@@ -128,7 +144,7 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 			zap.String("product_id", productID),
 			zap.String("order_id", in.GetOrderId()),
 			zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeVerifyFailed, Msg: "订单校验失败"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeVerifyFailed, Msg: "订单校验失败"}, nil
 	}
 	if checkResp.Code != 0 {
 		s.logger.Warn("支付订单校验未通过",
@@ -137,10 +153,11 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 			zap.String("order_id", in.GetOrderId()),
 			zap.Int32("code", checkResp.Code),
 			zap.String("msg", checkResp.Msg))
-		return &game.PayOrderResponse{Code: payCodeVerifyFailed, Msg: "订单校验失败"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeVerifyFailed, Msg: "订单校验失败"}, nil
 	}
 
 	// 2. 记录订单（purchase 表，transaction_id = purchaseToken，天然幂等）
+	//    发货接口凭这条记录确认订单已校验且归属当前用户。
 	rawResponse, _ := json.Marshal(map[string]interface{}{
 		"orderId":    in.GetOrderId(),
 		"productId":  productID,
@@ -165,10 +182,152 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 			zap.String("user_id", userID.String()),
 			zap.String("product_id", productID),
 			zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "订单记录失败"}, nil
+		return &game.PayVerifyOrderResponse{Code: payCodeInternal, Msg: "订单记录失败"}, nil
 	}
 
-	// 3. 发货
+	return payVerifyOKResponse(productID, productKey, token, false), nil
+}
+
+// payVerifyOKResponse 校验成功响应，正式校验与测试校验共用，保证返回数据完全一致。
+func payVerifyOKResponse(productID, productKey, token string, delivered bool) *game.PayVerifyOrderResponse {
+	msg := "订单校验通过"
+	if delivered {
+		msg = "订单已校验"
+	}
+	return &game.PayVerifyOrderResponse{
+		Code:          payCodeOK,
+		Msg:           msg,
+		ProductId:     productID,
+		ProductKey:    productKey,
+		Delivered:     delivered,
+		PurchaseToken: token,
+	}
+}
+
+// PayTestVerifyOrder 测试订单校验：Editor 环境没有 SF SDK，跳过真实校验直接生成订单，
+// 之后可正常调用 PayClaimReward 领取奖励。订单号和购买 token 每次由服务端生成。
+// 服务端必须显式开启 PAY_ALLOW_TEST_VERIFY，避免线上被伪造订单绕过支付校验。
+func (s *ApiServer) PayTestVerifyOrder(ctx context.Context, in *game.PayTestVerifyOrderRequest) (*game.PayVerifyOrderResponse, error) {
+	userID, _ := ctx.Value(ctxUserIDKey{}).(uuid.UUID)
+	if userID == uuid.Nil {
+		return &game.PayVerifyOrderResponse{Code: payCodeInternal, Msg: "未登录"}, nil
+	}
+	if !s.payTestVerifyEnabled() {
+		s.logger.Warn("测试支付校验接口未开启", zap.String("user_id", userID.String()))
+		return &game.PayVerifyOrderResponse{Code: payCodeTestDisabled, Msg: "测试校验接口未开启"}, nil
+	}
+
+	productID := strings.TrimSpace(in.GetProductId())
+	if productID == "" {
+		return &game.PayVerifyOrderResponse{Code: payCodeVerifyFailed, Msg: "商品ID缺失"}, nil
+	}
+	productKey, ok := s.findPayProduct(productID)
+	if !ok {
+		s.logger.Warn("支付商品未配置",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID))
+		return &game.PayVerifyOrderResponse{Code: payCodeProductUnknown, Msg: "商品未配置"}, nil
+	}
+
+	// 每次调用都生成新的订单号和 token，方便反复测试月卡等可重复购买的商品
+	orderID := "test_" + uuid.Must(uuid.NewV4()).String()
+	token := "test_" + uuid.Must(uuid.NewV4()).String()
+
+	rawResponse, _ := json.Marshal(map[string]interface{}{
+		"orderId":    orderID,
+		"productId":  productID,
+		"productKey": productKey,
+		"orderCode":  0,
+		"checkMsg":   "test verify",
+		"test":       true,
+	})
+	if _, err := upsertPurchases(ctx, s.db, []*storagePurchase{{
+		userID:        userID,
+		store:         api.StoreProvider_GOOGLE_PLAY_STORE,
+		productId:     productID,
+		transactionId: token,
+		rawResponse:   string(rawResponse),
+		purchaseTime:  time.Now().UTC(),
+		environment:   api.StoreEnvironment_SANDBOX,
+	}}); err != nil {
+		s.logger.Error("测试订单记录失败",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID),
+			zap.Error(err))
+		return &game.PayVerifyOrderResponse{Code: payCodeInternal, Msg: "订单记录失败"}, nil
+	}
+
+	s.logger.Info("测试支付订单已生成",
+		zap.String("user_id", userID.String()),
+		zap.String("product_id", productID),
+		zap.String("product_key", productKey))
+
+	return payVerifyOKResponse(productID, productKey, token, false), nil
+}
+
+// payTestVerifyEnabled 测试校验接口开关，默认关闭；只有显式配置 runtime.env
+// PAY_ALLOW_TEST_VERIFY=1/true/yes/on 时才开放。
+func (s *ApiServer) payTestVerifyEnabled() bool {
+	env := s.config.GetRuntime().Environment
+	if env == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(env["PAY_ALLOW_TEST_VERIFY"])) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// ---------------- 支付发货 ----------------
+
+// payDeliver 订单发货：必须已通过 PayVerifyOrder 校验，校验记录在 purchase 表。
+func (s *ApiServer) payDeliver(ctx context.Context, userID uuid.UUID, in *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error) {
+	productID := strings.TrimSpace(in.GetProductId())
+	token := strings.TrimSpace(in.GetPurchaseToken())
+	if productID == "" || token == "" {
+		return &game.PayClaimRewardResponse{Code: payCodeVerifyFailed, Msg: "订单参数缺失"}, nil
+	}
+
+	productKey, ok := s.findPayProduct(productID)
+	if !ok {
+		s.logger.Warn("支付商品未配置",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID))
+		return &game.PayClaimRewardResponse{Code: payCodeProductUnknown, Msg: "商品未配置"}, nil
+	}
+
+	// 只有已校验、且属于当前用户的订单才能发货，防止跳过校验直接领奖
+	purchase, err := GetPurchaseByTransactionId(ctx, s.logger, s.db, token)
+	if err != nil {
+		s.logger.Error("读取支付订单校验记录失败",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID),
+			zap.Error(err))
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+	}
+	if purchase == nil || purchase.GetUserId() != userID.String() || purchase.GetProductId() != productID {
+		s.logger.Warn("支付订单未校验或不属于当前用户",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID))
+		return &game.PayClaimRewardResponse{Code: payCodeVerifyFailed, Msg: "订单未校验"}, nil
+	}
+
+	// 幂等：同一 purchaseToken 只发货一次
+	markerKey := purchaseMarkerKey(token)
+	delivered, err := s.purchaseMarkerExists(ctx, userID, markerKey)
+	if err != nil {
+		s.logger.Error("读取支付发货标记失败", zap.String("user_id", userID.String()), zap.Error(err))
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+	}
+	if delivered {
+		s.logger.Info("支付订单已发货，忽略重复请求",
+			zap.String("user_id", userID.String()),
+			zap.String("product_id", productID))
+		return s.payStateResponse(ctx, userID, payCodeOK, "已发货")
+	}
+
 	switch productKey {
 	case payProductFirstCharge:
 		return s.deliverFirstCharge(ctx, userID, markerKey, token)
@@ -176,16 +335,16 @@ func (s *ApiServer) payVerify(ctx context.Context, userID uuid.UUID, in *game.Pa
 		return s.deliverSevenDayAdvCard(ctx, userID, markerKey, token, in.GetTzOffsetMinutes())
 	default:
 		s.logger.Error("支付商品没有发货实现", zap.String("product_key", productKey))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "商品未接入"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "商品未接入"}, nil
 	}
 }
 
 // deliverFirstCharge 首充发货：只解锁每日领取，本身不发奖。
-func (s *ApiServer) deliverFirstCharge(ctx context.Context, userID uuid.UUID, markerKey, token string) (*game.PayOrderResponse, error) {
+func (s *ApiServer) deliverFirstCharge(ctx context.Context, userID uuid.UUID, markerKey, token string) (*game.PayClaimRewardResponse, error) {
 	doc, stateVersion, err := s.readPayDoc(ctx, userID, payCollection, firstChargeKey)
 	if err != nil {
 		s.logger.Error("读取首充存档失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	// 首充只能购买一次：已购买则只记录订单，不重复发货
@@ -207,23 +366,23 @@ func (s *ApiServer) deliverFirstCharge(ctx context.Context, userID uuid.UUID, ma
 			zap.String("user_id", userID.String()),
 			zap.String("token_hash", markerKey),
 			zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "发货失败"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "发货失败"}, nil
 	}
 
 	resp, err := s.payStateResponse(ctx, userID, payCodeOK, "购买成功")
 	if err != nil {
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 	resp.FirstChargeJson = stateJSON
 	return resp, nil
 }
 
 // deliverSevenDayAdvCard 月卡发货：按本地自然日对齐，到期时间叠加 7 天。
-func (s *ApiServer) deliverSevenDayAdvCard(ctx context.Context, userID uuid.UUID, markerKey, token string, tzOffsetMinutes int32) (*game.PayOrderResponse, error) {
+func (s *ApiServer) deliverSevenDayAdvCard(ctx context.Context, userID uuid.UUID, markerKey, token string, tzOffsetMinutes int32) (*game.PayClaimRewardResponse, error) {
 	doc, stateVersion, err := s.readPayDoc(ctx, userID, payCollection, sevenDayAdvCardKey)
 	if err != nil {
 		s.logger.Error("读取月卡存档失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	now := time.Now().UTC()
@@ -238,12 +397,12 @@ func (s *ApiServer) deliverSevenDayAdvCard(ctx context.Context, userID uuid.UUID
 			zap.String("user_id", userID.String()),
 			zap.String("token_hash", markerKey),
 			zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "发货失败"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "发货失败"}, nil
 	}
 
 	resp, err := s.payStateResponse(ctx, userID, payCodeOK, "购买成功")
 	if err != nil {
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 	resp.CardJson = docJSON(doc)
 	return resp, nil
@@ -251,11 +410,11 @@ func (s *ApiServer) deliverSevenDayAdvCard(ctx context.Context, userID uuid.UUID
 
 // ---------------- 每日领取 ----------------
 
-func (s *ApiServer) payClaimFirstCharge(ctx context.Context, userID uuid.UUID, in *game.PayOrderRequest) (*game.PayOrderResponse, error) {
+func (s *ApiServer) payClaimFirstCharge(ctx context.Context, userID uuid.UUID, in *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error) {
 	doc, stateVersion, err := s.readPayDoc(ctx, userID, payCollection, firstChargeKey)
 	if err != nil {
 		s.logger.Error("读取首充存档失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	if purchased, _ := doc["isPurchased"].(bool); !purchased {
@@ -283,27 +442,18 @@ func (s *ApiServer) payClaimFirstCharge(ctx context.Context, userID uuid.UUID, i
 		return s.payStateResponse(ctx, userID, payCodeCannotClaim, "配置缺失")
 	}
 
-	reward, err := ParseSingleReward(s.logger, s.template.GetTplReward(), dayData.Reward)
-	if err != nil {
-		s.logger.Error("首充奖励配置缺失",
-			zap.String("user_id", userID.String()),
-			zap.String("reward_id", dayData.Reward),
-			zap.Error(err))
-		return s.payStateResponse(ctx, userID, payCodeInternal, "奖励配置缺失")
-	}
-
 	doc["claimedCount"] = claimedCount + 1
 	doc["lastClaimTime"] = formatPayTime(now)
 	doc["tzOffset"] = tz
 
-	return s.grantAndSave(ctx, userID, payCollection, firstChargeKey, doc, stateVersion, reward, dayData.Reward)
+	return s.saveClaimState(ctx, userID, payCollection, firstChargeKey, doc, stateVersion, dayData.Reward)
 }
 
-func (s *ApiServer) payClaimCard(ctx context.Context, userID uuid.UUID, in *game.PayOrderRequest) (*game.PayOrderResponse, error) {
+func (s *ApiServer) payClaimCard(ctx context.Context, userID uuid.UUID, in *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error) {
 	doc, stateVersion, err := s.readPayDoc(ctx, userID, payCollection, sevenDayAdvCardKey)
 	if err != nil {
 		s.logger.Error("读取月卡存档失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	now := time.Now().UTC()
@@ -316,71 +466,38 @@ func (s *ApiServer) payClaimCard(ctx context.Context, userID uuid.UUID, in *game
 		return s.payStateResponse(ctx, userID, payCodeCannotClaim, "今日已领取")
 	}
 
-	reward, err := ParseSingleReward(s.logger, s.template.GetTplReward(), cardDailyRewardID)
-	if err != nil {
-		s.logger.Error("月卡每日奖励配置缺失",
-			zap.String("user_id", userID.String()),
-			zap.String("reward_id", cardDailyRewardID),
-			zap.Error(err))
-		return s.payStateResponse(ctx, userID, payCodeInternal, "奖励配置缺失")
-	}
-
 	doc["lastClaimTime"] = formatPayTime(now)
 	doc["tzOffset"] = tz
 
-	return s.grantAndSave(ctx, userID, payCollection, sevenDayAdvCardKey, doc, stateVersion, reward, cardDailyRewardID)
+	return s.saveClaimState(ctx, userID, payCollection, sevenDayAdvCardKey, doc, stateVersion, cardDailyRewardID)
 }
 
-// grantAndSave 领取：钱包入账 + 存档写入在同一事务内完成，避免重复领取或吞奖励。
-// 存档写入带版本号乐观锁，并发重复领取只有一个能成功。
-func (s *ApiServer) grantAndSave(ctx context.Context, userID uuid.UUID, collection, key string, doc map[string]interface{}, stateVersion string, reward *game.Reward, rewardID string) (*game.PayOrderResponse, error) {
-	changeset := make(map[string]int64)
-	if w := reward.GetWallet(); w != nil {
-		if w.GetCoin() != 0 {
-			changeset["coin"] = int64(w.GetCoin())
-		}
-		if w.GetGem() != 0 {
-			changeset["gem"] = int64(w.GetGem())
-		}
-		if w.GetAd() != 0 {
-			changeset["ad"] = int64(w.GetAd())
-		}
-	}
-
-	var walletUpdates []*walletUpdate
-	if len(changeset) > 0 {
-		metadata, _ := json.Marshal(map[string]string{"message": "支付奖励:" + rewardID})
-		walletUpdates = []*walletUpdate{{
-			UserID:    userID,
-			Changeset: changeset,
-			Metadata:  string(metadata),
-		}}
-	}
-
+// saveClaimState 只记录领取状态，不发放奖励、不更新钱包。
+// 奖励由客户端本地处理后，再调用 game reward 接口入库；状态写入仍带版本号乐观锁，
+// 并发重复领取只有一个能成功，避免同一奖励被领取两次。
+func (s *ApiServer) saveClaimState(ctx context.Context, userID uuid.UUID, collection, key string, doc map[string]interface{}, stateVersion, rewardID string) (*game.PayClaimRewardResponse, error) {
 	stateJSON, err := json.Marshal(doc)
 	if err != nil {
 		s.logger.Error("序列化支付存档失败", zap.String("user_id", userID.String()), zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	stateOp := CreateStorageOpWrite(collection, key, string(stateJSON), userID.String())
 	stateOp.Object.Version = stateVersion
-	storageWrites := StorageOpWrites{stateOp}
 
-	_, walletResults, err := MultiUpdate(ctx, s.logger, s.db, s.metrics,
-		nil, storageWrites, nil, s.storageIndex, walletUpdates, true)
-	if err != nil {
-		s.logger.Error("支付奖励领取失败",
+	if _, _, err = MultiUpdate(ctx, s.logger, s.db, s.metrics,
+		nil, StorageOpWrites{stateOp}, nil, s.storageIndex, nil, false); err != nil {
+		s.logger.Error("支付领取状态保存失败",
 			zap.String("user_id", userID.String()),
 			zap.String("key", key),
 			zap.String("reward_id", rewardID),
 			zap.Error(err))
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "领取失败"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "领取失败"}, nil
 	}
 
 	resp, err := s.payStateResponse(ctx, userID, payCodeOK, "领取成功")
 	if err != nil {
-		return &game.PayOrderResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
+		return &game.PayClaimRewardResponse{Code: payCodeInternal, Msg: "服务端错误"}, nil
 	}
 
 	if key == firstChargeKey {
@@ -388,17 +505,7 @@ func (s *ApiServer) grantAndSave(ctx context.Context, userID uuid.UUID, collecti
 	} else {
 		resp.CardJson = string(stateJSON)
 	}
-	resp.Items = reward.GetItems()
 	resp.RewardIds = rewardID
-
-	if len(walletResults) > 0 {
-		updated := walletResults[0].Updated
-		resp.Wallet = &game.Wallet{
-			Coin: int32(updated["coin"]),
-			Gem:  int32(updated["gem"]),
-			Ad:   int32(updated["ad"]),
-		}
-	}
 
 	return resp, nil
 }
@@ -530,7 +637,7 @@ func purchaseMarkerKey(token string) string {
 }
 
 // payStateResponse 读取两份支付存档，组装通用响应。
-func (s *ApiServer) payStateResponse(ctx context.Context, userID uuid.UUID, code int32, msg string) (*game.PayOrderResponse, error) {
+func (s *ApiServer) payStateResponse(ctx context.Context, userID uuid.UUID, code int32, msg string) (*game.PayClaimRewardResponse, error) {
 	firstCharge, _, err := s.readPayDoc(ctx, userID, payCollection, firstChargeKey)
 	if err != nil {
 		return nil, err
@@ -539,7 +646,7 @@ func (s *ApiServer) payStateResponse(ctx context.Context, userID uuid.UUID, code
 	if err != nil {
 		return nil, err
 	}
-	return &game.PayOrderResponse{
+	return &game.PayClaimRewardResponse{
 		Code:            code,
 		Msg:             msg,
 		FirstChargeJson: docJSON(firstCharge),

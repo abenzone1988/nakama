@@ -909,10 +909,27 @@ service Nakama {
     option (google.api.http).get = "/v2/game/activity/status";
   }
 
-  // Pay order: verify purchase / claim daily reward
-  rpc PayOrder(game.PayOrderRequest) returns (game.PayOrderResponse) {
+  // Verify pay order: validate the Google purchase before claiming rewards
+  rpc PayVerifyOrder(game.PayVerifyOrderRequest) returns (game.PayVerifyOrderResponse) {
     option (google.api.http) = {
-      post: "/v2/game/pay/order"
+      post: "/v2/game/pay/verify"
+      body: "*"
+    };
+  }
+
+  // Test-only pay order verification: skip SF validation and create a purchase record.
+  // Available only when runtime env PAY_ALLOW_TEST_VERIFY=1.
+  rpc PayTestVerifyOrder(game.PayTestVerifyOrderRequest) returns (game.PayVerifyOrderResponse) {
+    option (google.api.http) = {
+      post: "/v2/game/pay/test_verify"
+      body: "*"
+    };
+  }
+
+  // Claim pay reward: deliver a verified order / claim daily reward
+  rpc PayClaimReward(game.PayClaimRewardRequest) returns (game.PayClaimRewardResponse) {
+    option (google.api.http) = {
+      post: "/v2/game/pay/reward"
       body: "*"
     };
   }

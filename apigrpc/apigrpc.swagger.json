@@ -2079,15 +2079,15 @@
         ]
       }
     },
-    "/v2/game/pay/order": {
+    "/v2/game/pay/reward": {
       "post": {
-        "summary": "Pay order: verify purchase / claim daily reward",
-        "operationId": "Nakama_PayOrder",
+        "summary": "Claim pay reward: deliver a verified order / claim daily reward",
+        "operationId": "Nakama_PayClaimReward",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/gamePayOrderResponse"
+              "$ref": "#/definitions/gamePayClaimRewardResponse"
             }
           },
           "default": {
@@ -2103,7 +2103,73 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/gamePayOrderRequest"
+              "$ref": "#/definitions/gamePayClaimRewardRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Nakama"
+        ]
+      }
+    },
+    "/v2/game/pay/test_verify": {
+      "post": {
+        "summary": "Test-only pay order verification: skip SF validation and create a purchase record.\nAvailable only when runtime env PAY_ALLOW_TEST_VERIFY=1.",
+        "operationId": "Nakama_PayTestVerifyOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/gamePayVerifyOrderResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/gamePayTestVerifyOrderRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Nakama"
+        ]
+      }
+    },
+    "/v2/game/pay/verify": {
+      "post": {
+        "summary": "Verify pay order: validate the Google purchase before claiming rewards",
+        "operationId": "Nakama_PayVerifyOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/gamePayVerifyOrderResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/gamePayVerifyOrderRequest"
             }
           }
         ],
@@ -4372,14 +4438,15 @@
       ],
       "default": "GAIN"
     },
-    "PayOrderRequestPayAction": {
+    "PayClaimRewardRequestClaimAction": {
       "type": "string",
       "enum": [
-        "PAY_VERIFY",
-        "PAY_CLAIM_FIRST_CHARGE",
-        "PAY_CLAIM_CARD"
+        "CLAIM_ACTION_DELIVER",
+        "CLAIM_ACTION_FIRST_CHARGE",
+        "CLAIM_ACTION_CARD"
       ],
-      "default": "PAY_VERIFY"
+      "default": "CLAIM_ACTION_DELIVER",
+      "title": "- CLAIM_ACTION_DELIVER: 支付订单发货，需先完成订单校验\n - CLAIM_ACTION_FIRST_CHARGE: 领取首充当日奖励\n - CLAIM_ACTION_CARD: 领取月卡当日奖励"
     },
     "UserGroupListUserGroup": {
       "type": "object",
@@ -6570,12 +6637,70 @@
         }
       }
     },
-    "gamePayOrderRequest": {
+    "gamePayClaimRewardRequest": {
       "type": "object",
       "properties": {
         "action": {
-          "$ref": "#/definitions/PayOrderRequestPayAction"
+          "$ref": "#/definitions/PayClaimRewardRequestClaimAction"
         },
+        "orderId": {
+          "type": "string",
+          "title": "Google 订单号，仅用于发货记录"
+        },
+        "productId": {
+          "type": "string",
+          "title": "Google Play 商品ID（TplPay.googleId）"
+        },
+        "purchaseToken": {
+          "type": "string",
+          "title": "Google Play 购买 token，全局幂等键"
+        },
+        "tzOffsetMinutes": {
+          "type": "integer",
+          "format": "int32",
+          "title": "客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定"
+        }
+      },
+      "title": "请求奖励：支付订单发货、首充每日领取、月卡每日领取"
+    },
+    "gamePayClaimRewardResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32",
+          "title": "0 成功；1001 首充已购买过；1002 订单未校验；1003 不可领取；1004 商品未配置；1005 内部错误"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "rewardIds": {
+          "type": "string",
+          "title": "本次应发放的 TplReward id，逗号分隔，客户端据此本地处理奖励"
+        },
+        "firstChargeJson": {
+          "type": "string",
+          "title": "Home/FirstCharge 最新内容"
+        },
+        "cardJson": {
+          "type": "string",
+          "title": "Home/SevenDayAdvCard 最新内容"
+        }
+      }
+    },
+    "gamePayTestVerifyOrderRequest": {
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "title": "Google Play 商品ID（TplPay.googleId）"
+        }
+      },
+      "title": "测试订单校验请求：Editor/本地环境没有 SF SDK，跳过真实校验直接生成订单。\n订单号和购买 token 由服务端每次生成，调用方无需传入。\n仅当服务端 runtime.env 配置 PAY_ALLOW_TEST_VERIFY=1 时开放。"
+    },
+    "gamePayVerifyOrderRequest": {
+      "type": "object",
+      "properties": {
         "orderId": {
           "type": "string",
           "title": "Google 订单号，仅用于订单记录"
@@ -6592,52 +6717,39 @@
           "type": "string",
           "title": "应用包名"
         },
-        "tzOffsetMinutes": {
-          "type": "integer",
-          "format": "int32",
-          "title": "客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定"
-        },
         "isTest": {
           "type": "boolean",
           "title": "Debug 包，用于订单环境记录"
         }
       },
-      "title": "支付订单请求：支付校验发货、每日领取共用\n支付回调校验 + 发货\n领取首充当日奖励\n领取月卡当日奖励"
+      "title": "订单校验请求：客户端支付成功后先校验订单，校验通过后才可请求奖励。"
     },
-    "gamePayOrderResponse": {
+    "gamePayVerifyOrderResponse": {
       "type": "object",
       "properties": {
         "code": {
           "type": "integer",
           "format": "int32",
-          "title": "0 成功；1001 首充已购买过；1002 订单校验失败；1003 不可领取；1004 商品未配置；1005 内部错误"
+          "title": "0 成功；1002 订单校验失败；1004 商品未配置；1005 内部错误"
         },
         "msg": {
           "type": "string"
         },
-        "wallet": {
-          "$ref": "#/definitions/gameWallet",
-          "title": "发放后的钱包快照，仅在入账时返回"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/gameItem"
-          },
-          "title": "需客户端入包的道具"
-        },
-        "rewardIds": {
+        "productId": {
           "type": "string",
-          "title": "本次发放的 TplReward id，逗号分隔"
+          "title": "Google Play 商品ID（回显）"
         },
-        "firstChargeJson": {
+        "productKey": {
           "type": "string",
-          "title": "Home/FirstCharge 最新内容"
+          "title": "业务商品键（TplPay.id）"
         },
-        "cardJson": {
+        "delivered": {
+          "type": "boolean",
+          "title": "该订单是否已发货，已发货则无需再请求奖励"
+        },
+        "purchaseToken": {
           "type": "string",
-          "title": "Home/SevenDayAdvCard 最新内容"
+          "title": "购买 token（回显；测试接口未传时返回自动生成的 token）"
         }
       }
     },

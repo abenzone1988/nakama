@@ -142,7 +142,9 @@ const (
 	Nakama_GainChallengeReward_FullMethodName               = "/nakama.api.Nakama/GainChallengeReward"
 	Nakama_GetChallengeTopStats_FullMethodName              = "/nakama.api.Nakama/GetChallengeTopStats"
 	Nakama_CheckVipStatus_FullMethodName                    = "/nakama.api.Nakama/CheckVipStatus"
-	Nakama_PayOrder_FullMethodName                          = "/nakama.api.Nakama/PayOrder"
+	Nakama_PayVerifyOrder_FullMethodName                    = "/nakama.api.Nakama/PayVerifyOrder"
+	Nakama_PayTestVerifyOrder_FullMethodName                = "/nakama.api.Nakama/PayTestVerifyOrder"
+	Nakama_PayClaimReward_FullMethodName                    = "/nakama.api.Nakama/PayClaimReward"
 )
 
 // NakamaClient is the client API for Nakama service.
@@ -358,8 +360,13 @@ type NakamaClient interface {
 	GetChallengeTopStats(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*game.GetChallengeTopStatsResponse, error)
 	// Check if current user is VIP
 	CheckVipStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*game.CheckVipStatusResponse, error)
-	// Pay order: verify purchase / claim daily reward
-	PayOrder(ctx context.Context, in *game.PayOrderRequest, opts ...grpc.CallOption) (*game.PayOrderResponse, error)
+	// Verify pay order: validate the Google purchase before claiming rewards
+	PayVerifyOrder(ctx context.Context, in *game.PayVerifyOrderRequest, opts ...grpc.CallOption) (*game.PayVerifyOrderResponse, error)
+	// Test-only pay order verification: skip SF validation and create a purchase record.
+	// Available only when runtime env PAY_ALLOW_TEST_VERIFY=1.
+	PayTestVerifyOrder(ctx context.Context, in *game.PayTestVerifyOrderRequest, opts ...grpc.CallOption) (*game.PayVerifyOrderResponse, error)
+	// Claim pay reward: deliver a verified order / claim daily reward
+	PayClaimReward(ctx context.Context, in *game.PayClaimRewardRequest, opts ...grpc.CallOption) (*game.PayClaimRewardResponse, error)
 }
 
 type nakamaClient struct {
@@ -1400,10 +1407,30 @@ func (c *nakamaClient) CheckVipStatus(ctx context.Context, in *emptypb.Empty, op
 	return out, nil
 }
 
-func (c *nakamaClient) PayOrder(ctx context.Context, in *game.PayOrderRequest, opts ...grpc.CallOption) (*game.PayOrderResponse, error) {
+func (c *nakamaClient) PayVerifyOrder(ctx context.Context, in *game.PayVerifyOrderRequest, opts ...grpc.CallOption) (*game.PayVerifyOrderResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(game.PayOrderResponse)
-	err := c.cc.Invoke(ctx, Nakama_PayOrder_FullMethodName, in, out, cOpts...)
+	out := new(game.PayVerifyOrderResponse)
+	err := c.cc.Invoke(ctx, Nakama_PayVerifyOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *nakamaClient) PayTestVerifyOrder(ctx context.Context, in *game.PayTestVerifyOrderRequest, opts ...grpc.CallOption) (*game.PayVerifyOrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(game.PayVerifyOrderResponse)
+	err := c.cc.Invoke(ctx, Nakama_PayTestVerifyOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *nakamaClient) PayClaimReward(ctx context.Context, in *game.PayClaimRewardRequest, opts ...grpc.CallOption) (*game.PayClaimRewardResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(game.PayClaimRewardResponse)
+	err := c.cc.Invoke(ctx, Nakama_PayClaimReward_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1623,8 +1650,13 @@ type NakamaServer interface {
 	GetChallengeTopStats(context.Context, *emptypb.Empty) (*game.GetChallengeTopStatsResponse, error)
 	// Check if current user is VIP
 	CheckVipStatus(context.Context, *emptypb.Empty) (*game.CheckVipStatusResponse, error)
-	// Pay order: verify purchase / claim daily reward
-	PayOrder(context.Context, *game.PayOrderRequest) (*game.PayOrderResponse, error)
+	// Verify pay order: validate the Google purchase before claiming rewards
+	PayVerifyOrder(context.Context, *game.PayVerifyOrderRequest) (*game.PayVerifyOrderResponse, error)
+	// Test-only pay order verification: skip SF validation and create a purchase record.
+	// Available only when runtime env PAY_ALLOW_TEST_VERIFY=1.
+	PayTestVerifyOrder(context.Context, *game.PayTestVerifyOrderRequest) (*game.PayVerifyOrderResponse, error)
+	// Claim pay reward: deliver a verified order / claim daily reward
+	PayClaimReward(context.Context, *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error)
 	mustEmbedUnimplementedNakamaServer()
 }
 
@@ -1944,8 +1976,14 @@ func (UnimplementedNakamaServer) GetChallengeTopStats(context.Context, *emptypb.
 func (UnimplementedNakamaServer) CheckVipStatus(context.Context, *emptypb.Empty) (*game.CheckVipStatusResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckVipStatus not implemented")
 }
-func (UnimplementedNakamaServer) PayOrder(context.Context, *game.PayOrderRequest) (*game.PayOrderResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PayOrder not implemented")
+func (UnimplementedNakamaServer) PayVerifyOrder(context.Context, *game.PayVerifyOrderRequest) (*game.PayVerifyOrderResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PayVerifyOrder not implemented")
+}
+func (UnimplementedNakamaServer) PayTestVerifyOrder(context.Context, *game.PayTestVerifyOrderRequest) (*game.PayVerifyOrderResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PayTestVerifyOrder not implemented")
+}
+func (UnimplementedNakamaServer) PayClaimReward(context.Context, *game.PayClaimRewardRequest) (*game.PayClaimRewardResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PayClaimReward not implemented")
 }
 func (UnimplementedNakamaServer) mustEmbedUnimplementedNakamaServer() {}
 func (UnimplementedNakamaServer) testEmbeddedByValue()                {}
@@ -3822,20 +3860,56 @@ func _Nakama_CheckVipStatus_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Nakama_PayOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(game.PayOrderRequest)
+func _Nakama_PayVerifyOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(game.PayVerifyOrderRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(NakamaServer).PayOrder(ctx, in)
+		return srv.(NakamaServer).PayVerifyOrder(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Nakama_PayOrder_FullMethodName,
+		FullMethod: Nakama_PayVerifyOrder_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NakamaServer).PayOrder(ctx, req.(*game.PayOrderRequest))
+		return srv.(NakamaServer).PayVerifyOrder(ctx, req.(*game.PayVerifyOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Nakama_PayTestVerifyOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(game.PayTestVerifyOrderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NakamaServer).PayTestVerifyOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Nakama_PayTestVerifyOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NakamaServer).PayTestVerifyOrder(ctx, req.(*game.PayTestVerifyOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Nakama_PayClaimReward_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(game.PayClaimRewardRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NakamaServer).PayClaimReward(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Nakama_PayClaimReward_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NakamaServer).PayClaimReward(ctx, req.(*game.PayClaimRewardRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4260,8 +4334,16 @@ var Nakama_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Nakama_CheckVipStatus_Handler,
 		},
 		{
-			MethodName: "PayOrder",
-			Handler:    _Nakama_PayOrder_Handler,
+			MethodName: "PayVerifyOrder",
+			Handler:    _Nakama_PayVerifyOrder_Handler,
+		},
+		{
+			MethodName: "PayTestVerifyOrder",
+			Handler:    _Nakama_PayTestVerifyOrder_Handler,
+		},
+		{
+			MethodName: "PayClaimReward",
+			Handler:    _Nakama_PayClaimReward_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

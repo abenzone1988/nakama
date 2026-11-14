@@ -47,7 +47,7 @@ var File_apigrpc_proto protoreflect.FileDescriptor
 const file_apigrpc_proto_rawDesc = "" +
 	"\n" +
 	"\rapigrpc.proto\x12\n" +
-	"nakama.api\x1a\x1cgoogle/api/annotations.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a1github.com/heroiclabs/nakama-common/api/api.proto\x1a\tmsg.proto2\x93b\n" +
+	"nakama.api\x1a\x1cgoogle/api/annotations.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a1github.com/heroiclabs/nakama-common/api/api.proto\x1a\tmsg.proto2\x8dd\n" +
 	"\x06Nakama\x12W\n" +
 	"\n" +
 	"AddFriends\x12\x1d.nakama.api.AddFriendsRequest\x1a\x16.google.protobuf.Empty\"\x12\x82\xd3\xe4\x93\x02\f\"\n" +
@@ -191,8 +191,10 @@ const file_apigrpc_proto_rawDesc = "" +
 	"\rJoinChallenge\x12\x1a.game.JoinChallengeRequest\x1a\x1b.game.JoinChallengeResponse\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v2/game/challenges/join\x12\x7f\n" +
 	"\x13GainChallengeReward\x12 .game.GainChallengeRewardRequest\x1a!.game.GainChallengeRewardResponse\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v2/game/challenges/gain\x12\x7f\n" +
 	"\x14GetChallengeTopStats\x12\x16.google.protobuf.Empty\x1a\".game.GetChallengeTopStatsResponse\"+\x82\xd3\xe4\x93\x02%\x12#/v2/game/challenges/top-three-stats\x12h\n" +
-	"\x0eCheckVipStatus\x12\x16.google.protobuf.Empty\x1a\x1c.game.CheckVipStatusResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v2/game/activity/status\x12X\n" +
-	"\bPayOrder\x12\x15.game.PayOrderRequest\x1a\x16.game.PayOrderResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v2/game/pay/orderB\xba\x03\x92A\xcf\x02\x12u\n" +
+	"\x0eCheckVipStatus\x12\x16.google.protobuf.Empty\x1a\x1c.game.CheckVipStatusResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v2/game/activity/status\x12k\n" +
+	"\x0ePayVerifyOrder\x12\x1b.game.PayVerifyOrderRequest\x1a\x1c.game.PayVerifyOrderResponse\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v2/game/pay/verify\x12x\n" +
+	"\x12PayTestVerifyOrder\x12\x1f.game.PayTestVerifyOrderRequest\x1a\x1c.game.PayVerifyOrderResponse\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v2/game/pay/test_verify\x12k\n" +
+	"\x0ePayClaimReward\x12\x1b.game.PayClaimRewardRequest\x1a\x1c.game.PayClaimRewardResponse\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v2/game/pay/rewardB\xba\x03\x92A\xcf\x02\x12u\n" +
 	"\rNakama API v2\"_\n" +
 	"!The Nakama Authors & Contributors\x12$https://github.com/heroiclabs/nakama\x1a\x14hello@heroiclabs.com2\x032.0\x1a\x0e127.0.0.1:7350*\x01\x012\x10application/json:\x10application/jsonZR\n" +
 	"\x0f\n" +
@@ -294,46 +296,49 @@ var file_apigrpc_proto_goTypes = []any{
 	(*game.OperateWalletRequest)(nil),                    // 84: game.OperateWalletRequest
 	(*game.JoinChallengeRequest)(nil),                    // 85: game.JoinChallengeRequest
 	(*game.GainChallengeRewardRequest)(nil),              // 86: game.GainChallengeRewardRequest
-	(*game.PayOrderRequest)(nil),                         // 87: game.PayOrderRequest
-	(*api.Session)(nil),                                  // 88: nakama.api.Session
-	(*api.Group)(nil),                                    // 89: nakama.api.Group
-	(*api.Account)(nil),                                  // 90: nakama.api.Account
-	(*api.Users)(nil),                                    // 91: nakama.api.Users
-	(*api.ValidatedSubscription)(nil),                    // 92: nakama.api.ValidatedSubscription
-	(*api.MatchmakerStats)(nil),                          // 93: nakama.api.MatchmakerStats
-	(*api.ChannelMessageList)(nil),                       // 94: nakama.api.ChannelMessageList
-	(*api.FriendList)(nil),                               // 95: nakama.api.FriendList
-	(*api.FriendsOfFriendsList)(nil),                     // 96: nakama.api.FriendsOfFriendsList
-	(*api.GroupList)(nil),                                // 97: nakama.api.GroupList
-	(*api.GroupUserList)(nil),                            // 98: nakama.api.GroupUserList
-	(*api.LeaderboardRecordList)(nil),                    // 99: nakama.api.LeaderboardRecordList
-	(*api.MatchList)(nil),                                // 100: nakama.api.MatchList
-	(*api.NotificationList)(nil),                         // 101: nakama.api.NotificationList
-	(*api.StorageObjectList)(nil),                        // 102: nakama.api.StorageObjectList
-	(*api.SubscriptionList)(nil),                         // 103: nakama.api.SubscriptionList
-	(*api.TournamentList)(nil),                           // 104: nakama.api.TournamentList
-	(*api.TournamentRecordList)(nil),                     // 105: nakama.api.TournamentRecordList
-	(*api.UserGroupList)(nil),                            // 106: nakama.api.UserGroupList
-	(*api.StorageObjects)(nil),                           // 107: nakama.api.StorageObjects
-	(*api.ValidatePurchaseResponse)(nil),                 // 108: nakama.api.ValidatePurchaseResponse
-	(*api.ValidateSubscriptionResponse)(nil),             // 109: nakama.api.ValidateSubscriptionResponse
-	(*api.LeaderboardRecord)(nil),                        // 110: nakama.api.LeaderboardRecord
-	(*api.StorageObjectAcks)(nil),                        // 111: nakama.api.StorageObjectAcks
-	(*game.RedeemGiftResponse)(nil),                      // 112: game.RedeemGiftResponse
-	(*game.ListInviteeResponse)(nil),                     // 113: game.ListInviteeResponse
-	(*game.GetGameTimeResponse)(nil),                     // 114: game.GetGameTimeResponse
-	(*game.ListPublishedAnnouncementsResponse)(nil),      // 115: game.ListPublishedAnnouncementsResponse
-	(*api.MarkNotificationsReadResponse)(nil),            // 116: nakama.api.MarkNotificationsReadResponse
-	(*api.ClaimNotificationAttachmentsResponse)(nil),     // 117: nakama.api.ClaimNotificationAttachmentsResponse
-	(*game.SaveHomeLevelDataResponse)(nil),               // 118: game.SaveHomeLevelDataResponse
-	(*game.GetHomeLevelDataResponse)(nil),                // 119: game.GetHomeLevelDataResponse
-	(*game.WalletResponse)(nil),                          // 120: game.WalletResponse
-	(*game.GetChallengeResponse)(nil),                    // 121: game.GetChallengeResponse
-	(*game.JoinChallengeResponse)(nil),                   // 122: game.JoinChallengeResponse
-	(*game.GainChallengeRewardResponse)(nil),             // 123: game.GainChallengeRewardResponse
-	(*game.GetChallengeTopStatsResponse)(nil),            // 124: game.GetChallengeTopStatsResponse
-	(*game.CheckVipStatusResponse)(nil),                  // 125: game.CheckVipStatusResponse
-	(*game.PayOrderResponse)(nil),                        // 126: game.PayOrderResponse
+	(*game.PayVerifyOrderRequest)(nil),                   // 87: game.PayVerifyOrderRequest
+	(*game.PayTestVerifyOrderRequest)(nil),               // 88: game.PayTestVerifyOrderRequest
+	(*game.PayClaimRewardRequest)(nil),                   // 89: game.PayClaimRewardRequest
+	(*api.Session)(nil),                                  // 90: nakama.api.Session
+	(*api.Group)(nil),                                    // 91: nakama.api.Group
+	(*api.Account)(nil),                                  // 92: nakama.api.Account
+	(*api.Users)(nil),                                    // 93: nakama.api.Users
+	(*api.ValidatedSubscription)(nil),                    // 94: nakama.api.ValidatedSubscription
+	(*api.MatchmakerStats)(nil),                          // 95: nakama.api.MatchmakerStats
+	(*api.ChannelMessageList)(nil),                       // 96: nakama.api.ChannelMessageList
+	(*api.FriendList)(nil),                               // 97: nakama.api.FriendList
+	(*api.FriendsOfFriendsList)(nil),                     // 98: nakama.api.FriendsOfFriendsList
+	(*api.GroupList)(nil),                                // 99: nakama.api.GroupList
+	(*api.GroupUserList)(nil),                            // 100: nakama.api.GroupUserList
+	(*api.LeaderboardRecordList)(nil),                    // 101: nakama.api.LeaderboardRecordList
+	(*api.MatchList)(nil),                                // 102: nakama.api.MatchList
+	(*api.NotificationList)(nil),                         // 103: nakama.api.NotificationList
+	(*api.StorageObjectList)(nil),                        // 104: nakama.api.StorageObjectList
+	(*api.SubscriptionList)(nil),                         // 105: nakama.api.SubscriptionList
+	(*api.TournamentList)(nil),                           // 106: nakama.api.TournamentList
+	(*api.TournamentRecordList)(nil),                     // 107: nakama.api.TournamentRecordList
+	(*api.UserGroupList)(nil),                            // 108: nakama.api.UserGroupList
+	(*api.StorageObjects)(nil),                           // 109: nakama.api.StorageObjects
+	(*api.ValidatePurchaseResponse)(nil),                 // 110: nakama.api.ValidatePurchaseResponse
+	(*api.ValidateSubscriptionResponse)(nil),             // 111: nakama.api.ValidateSubscriptionResponse
+	(*api.LeaderboardRecord)(nil),                        // 112: nakama.api.LeaderboardRecord
+	(*api.StorageObjectAcks)(nil),                        // 113: nakama.api.StorageObjectAcks
+	(*game.RedeemGiftResponse)(nil),                      // 114: game.RedeemGiftResponse
+	(*game.ListInviteeResponse)(nil),                     // 115: game.ListInviteeResponse
+	(*game.GetGameTimeResponse)(nil),                     // 116: game.GetGameTimeResponse
+	(*game.ListPublishedAnnouncementsResponse)(nil),      // 117: game.ListPublishedAnnouncementsResponse
+	(*api.MarkNotificationsReadResponse)(nil),            // 118: nakama.api.MarkNotificationsReadResponse
+	(*api.ClaimNotificationAttachmentsResponse)(nil),     // 119: nakama.api.ClaimNotificationAttachmentsResponse
+	(*game.SaveHomeLevelDataResponse)(nil),               // 120: game.SaveHomeLevelDataResponse
+	(*game.GetHomeLevelDataResponse)(nil),                // 121: game.GetHomeLevelDataResponse
+	(*game.WalletResponse)(nil),                          // 122: game.WalletResponse
+	(*game.GetChallengeResponse)(nil),                    // 123: game.GetChallengeResponse
+	(*game.JoinChallengeResponse)(nil),                   // 124: game.JoinChallengeResponse
+	(*game.GainChallengeRewardResponse)(nil),             // 125: game.GainChallengeRewardResponse
+	(*game.GetChallengeTopStatsResponse)(nil),            // 126: game.GetChallengeTopStatsResponse
+	(*game.CheckVipStatusResponse)(nil),                  // 127: game.CheckVipStatusResponse
+	(*game.PayVerifyOrderResponse)(nil),                  // 128: game.PayVerifyOrderResponse
+	(*game.PayClaimRewardResponse)(nil),                  // 129: game.PayClaimRewardResponse
 }
 var file_apigrpc_proto_depIdxs = []int32{
 	0,   // 0: nakama.api.Nakama.AddFriends:input_type -> nakama.api.AddFriendsRequest
@@ -439,113 +444,117 @@ var file_apigrpc_proto_depIdxs = []int32{
 	86,  // 100: nakama.api.Nakama.GainChallengeReward:input_type -> game.GainChallengeRewardRequest
 	16,  // 101: nakama.api.Nakama.GetChallengeTopStats:input_type -> google.protobuf.Empty
 	16,  // 102: nakama.api.Nakama.CheckVipStatus:input_type -> google.protobuf.Empty
-	87,  // 103: nakama.api.Nakama.PayOrder:input_type -> game.PayOrderRequest
-	16,  // 104: nakama.api.Nakama.AddFriends:output_type -> google.protobuf.Empty
-	16,  // 105: nakama.api.Nakama.AddGroupUsers:output_type -> google.protobuf.Empty
-	88,  // 106: nakama.api.Nakama.SessionRefresh:output_type -> nakama.api.Session
-	16,  // 107: nakama.api.Nakama.SessionLogout:output_type -> google.protobuf.Empty
-	88,  // 108: nakama.api.Nakama.AuthenticateApple:output_type -> nakama.api.Session
-	88,  // 109: nakama.api.Nakama.AuthenticateCustom:output_type -> nakama.api.Session
-	88,  // 110: nakama.api.Nakama.AuthenticateDevice:output_type -> nakama.api.Session
-	88,  // 111: nakama.api.Nakama.AuthenticateEmail:output_type -> nakama.api.Session
-	88,  // 112: nakama.api.Nakama.AuthenticateFacebook:output_type -> nakama.api.Session
-	88,  // 113: nakama.api.Nakama.AuthenticateFacebookInstantGame:output_type -> nakama.api.Session
-	88,  // 114: nakama.api.Nakama.AuthenticateGameCenter:output_type -> nakama.api.Session
-	88,  // 115: nakama.api.Nakama.AuthenticateGoogle:output_type -> nakama.api.Session
-	88,  // 116: nakama.api.Nakama.AuthenticateSteam:output_type -> nakama.api.Session
-	16,  // 117: nakama.api.Nakama.BanGroupUsers:output_type -> google.protobuf.Empty
-	16,  // 118: nakama.api.Nakama.BlockFriends:output_type -> google.protobuf.Empty
-	89,  // 119: nakama.api.Nakama.CreateGroup:output_type -> nakama.api.Group
-	16,  // 120: nakama.api.Nakama.DeleteAccount:output_type -> google.protobuf.Empty
-	16,  // 121: nakama.api.Nakama.DeleteFriends:output_type -> google.protobuf.Empty
-	16,  // 122: nakama.api.Nakama.DeleteGroup:output_type -> google.protobuf.Empty
-	16,  // 123: nakama.api.Nakama.DeleteLeaderboardRecord:output_type -> google.protobuf.Empty
-	16,  // 124: nakama.api.Nakama.DeleteNotifications:output_type -> google.protobuf.Empty
-	16,  // 125: nakama.api.Nakama.DeleteTournamentRecord:output_type -> google.protobuf.Empty
-	16,  // 126: nakama.api.Nakama.DeleteStorageObjects:output_type -> google.protobuf.Empty
-	16,  // 127: nakama.api.Nakama.Event:output_type -> google.protobuf.Empty
-	90,  // 128: nakama.api.Nakama.GetAccount:output_type -> nakama.api.Account
-	91,  // 129: nakama.api.Nakama.GetUsers:output_type -> nakama.api.Users
-	92,  // 130: nakama.api.Nakama.GetSubscription:output_type -> nakama.api.ValidatedSubscription
-	93,  // 131: nakama.api.Nakama.GetMatchmakerStats:output_type -> nakama.api.MatchmakerStats
-	16,  // 132: nakama.api.Nakama.Healthcheck:output_type -> google.protobuf.Empty
-	16,  // 133: nakama.api.Nakama.ImportFacebookFriends:output_type -> google.protobuf.Empty
-	16,  // 134: nakama.api.Nakama.ImportSteamFriends:output_type -> google.protobuf.Empty
-	16,  // 135: nakama.api.Nakama.JoinGroup:output_type -> google.protobuf.Empty
-	16,  // 136: nakama.api.Nakama.JoinTournament:output_type -> google.protobuf.Empty
-	16,  // 137: nakama.api.Nakama.KickGroupUsers:output_type -> google.protobuf.Empty
-	16,  // 138: nakama.api.Nakama.LeaveGroup:output_type -> google.protobuf.Empty
-	16,  // 139: nakama.api.Nakama.LinkApple:output_type -> google.protobuf.Empty
-	16,  // 140: nakama.api.Nakama.LinkCustom:output_type -> google.protobuf.Empty
-	16,  // 141: nakama.api.Nakama.LinkDevice:output_type -> google.protobuf.Empty
-	16,  // 142: nakama.api.Nakama.LinkEmail:output_type -> google.protobuf.Empty
-	16,  // 143: nakama.api.Nakama.LinkFacebook:output_type -> google.protobuf.Empty
-	16,  // 144: nakama.api.Nakama.LinkFacebookInstantGame:output_type -> google.protobuf.Empty
-	16,  // 145: nakama.api.Nakama.LinkGameCenter:output_type -> google.protobuf.Empty
-	16,  // 146: nakama.api.Nakama.LinkGoogle:output_type -> google.protobuf.Empty
-	16,  // 147: nakama.api.Nakama.LinkSteam:output_type -> google.protobuf.Empty
-	94,  // 148: nakama.api.Nakama.ListChannelMessages:output_type -> nakama.api.ChannelMessageList
-	95,  // 149: nakama.api.Nakama.ListFriends:output_type -> nakama.api.FriendList
-	96,  // 150: nakama.api.Nakama.ListFriendsOfFriends:output_type -> nakama.api.FriendsOfFriendsList
-	97,  // 151: nakama.api.Nakama.ListGroups:output_type -> nakama.api.GroupList
-	98,  // 152: nakama.api.Nakama.ListGroupUsers:output_type -> nakama.api.GroupUserList
-	99,  // 153: nakama.api.Nakama.ListLeaderboardRecords:output_type -> nakama.api.LeaderboardRecordList
-	99,  // 154: nakama.api.Nakama.ListLeaderboardRecordsAroundOwner:output_type -> nakama.api.LeaderboardRecordList
-	100, // 155: nakama.api.Nakama.ListMatches:output_type -> nakama.api.MatchList
-	101, // 156: nakama.api.Nakama.ListNotifications:output_type -> nakama.api.NotificationList
-	102, // 157: nakama.api.Nakama.ListStorageObjects:output_type -> nakama.api.StorageObjectList
-	103, // 158: nakama.api.Nakama.ListSubscriptions:output_type -> nakama.api.SubscriptionList
-	104, // 159: nakama.api.Nakama.ListTournaments:output_type -> nakama.api.TournamentList
-	105, // 160: nakama.api.Nakama.ListTournamentRecords:output_type -> nakama.api.TournamentRecordList
-	105, // 161: nakama.api.Nakama.ListTournamentRecordsAroundOwner:output_type -> nakama.api.TournamentRecordList
-	106, // 162: nakama.api.Nakama.ListUserGroups:output_type -> nakama.api.UserGroupList
-	16,  // 163: nakama.api.Nakama.PromoteGroupUsers:output_type -> google.protobuf.Empty
-	16,  // 164: nakama.api.Nakama.DemoteGroupUsers:output_type -> google.protobuf.Empty
-	107, // 165: nakama.api.Nakama.ReadStorageObjects:output_type -> nakama.api.StorageObjects
-	59,  // 166: nakama.api.Nakama.RpcFunc:output_type -> nakama.api.Rpc
-	16,  // 167: nakama.api.Nakama.UnlinkApple:output_type -> google.protobuf.Empty
-	16,  // 168: nakama.api.Nakama.UnlinkCustom:output_type -> google.protobuf.Empty
-	16,  // 169: nakama.api.Nakama.UnlinkDevice:output_type -> google.protobuf.Empty
-	16,  // 170: nakama.api.Nakama.UnlinkEmail:output_type -> google.protobuf.Empty
-	16,  // 171: nakama.api.Nakama.UnlinkFacebook:output_type -> google.protobuf.Empty
-	16,  // 172: nakama.api.Nakama.UnlinkFacebookInstantGame:output_type -> google.protobuf.Empty
-	16,  // 173: nakama.api.Nakama.UnlinkGameCenter:output_type -> google.protobuf.Empty
-	16,  // 174: nakama.api.Nakama.UnlinkGoogle:output_type -> google.protobuf.Empty
-	16,  // 175: nakama.api.Nakama.UnlinkSteam:output_type -> google.protobuf.Empty
-	16,  // 176: nakama.api.Nakama.UpdateAccount:output_type -> google.protobuf.Empty
-	16,  // 177: nakama.api.Nakama.UpdateGroup:output_type -> google.protobuf.Empty
-	108, // 178: nakama.api.Nakama.ValidatePurchaseApple:output_type -> nakama.api.ValidatePurchaseResponse
-	109, // 179: nakama.api.Nakama.ValidateSubscriptionApple:output_type -> nakama.api.ValidateSubscriptionResponse
-	108, // 180: nakama.api.Nakama.ValidatePurchaseGoogle:output_type -> nakama.api.ValidatePurchaseResponse
-	109, // 181: nakama.api.Nakama.ValidateSubscriptionGoogle:output_type -> nakama.api.ValidateSubscriptionResponse
-	108, // 182: nakama.api.Nakama.ValidatePurchaseHuawei:output_type -> nakama.api.ValidatePurchaseResponse
-	108, // 183: nakama.api.Nakama.ValidatePurchaseFacebookInstant:output_type -> nakama.api.ValidatePurchaseResponse
-	110, // 184: nakama.api.Nakama.WriteLeaderboardRecord:output_type -> nakama.api.LeaderboardRecord
-	111, // 185: nakama.api.Nakama.WriteStorageObjects:output_type -> nakama.api.StorageObjectAcks
-	110, // 186: nakama.api.Nakama.WriteTournamentRecord:output_type -> nakama.api.LeaderboardRecord
-	112, // 187: nakama.api.Nakama.RedeemGift:output_type -> game.RedeemGiftResponse
-	16,  // 188: nakama.api.Nakama.Feedback:output_type -> google.protobuf.Empty
-	88,  // 189: nakama.api.Nakama.AuthenticateWechat:output_type -> nakama.api.Session
-	88,  // 190: nakama.api.Nakama.AuthenticateTikTok:output_type -> nakama.api.Session
-	16,  // 191: nakama.api.Nakama.SubmitBeInvited:output_type -> google.protobuf.Empty
-	113, // 192: nakama.api.Nakama.ListInvitee:output_type -> game.ListInviteeResponse
-	16,  // 193: nakama.api.Nakama.ClaimInviteReward:output_type -> google.protobuf.Empty
-	114, // 194: nakama.api.Nakama.GetGameTime:output_type -> game.GetGameTimeResponse
-	115, // 195: nakama.api.Nakama.ListPublishedAnnouncements:output_type -> game.ListPublishedAnnouncementsResponse
-	116, // 196: nakama.api.Nakama.MarkNotificationsRead:output_type -> nakama.api.MarkNotificationsReadResponse
-	117, // 197: nakama.api.Nakama.ClaimNotificationAttachments:output_type -> nakama.api.ClaimNotificationAttachmentsResponse
-	118, // 198: nakama.api.Nakama.SaveHomeLevelData:output_type -> game.SaveHomeLevelDataResponse
-	119, // 199: nakama.api.Nakama.GetHomeLevelData:output_type -> game.GetHomeLevelDataResponse
-	16,  // 200: nakama.api.Nakama.ResetHomeLevelData:output_type -> google.protobuf.Empty
-	120, // 201: nakama.api.Nakama.OperateWallet:output_type -> game.WalletResponse
-	121, // 202: nakama.api.Nakama.GetChallenge:output_type -> game.GetChallengeResponse
-	122, // 203: nakama.api.Nakama.JoinChallenge:output_type -> game.JoinChallengeResponse
-	123, // 204: nakama.api.Nakama.GainChallengeReward:output_type -> game.GainChallengeRewardResponse
-	124, // 205: nakama.api.Nakama.GetChallengeTopStats:output_type -> game.GetChallengeTopStatsResponse
-	125, // 206: nakama.api.Nakama.CheckVipStatus:output_type -> game.CheckVipStatusResponse
-	126, // 207: nakama.api.Nakama.PayOrder:output_type -> game.PayOrderResponse
-	104, // [104:208] is the sub-list for method output_type
-	0,   // [0:104] is the sub-list for method input_type
+	87,  // 103: nakama.api.Nakama.PayVerifyOrder:input_type -> game.PayVerifyOrderRequest
+	88,  // 104: nakama.api.Nakama.PayTestVerifyOrder:input_type -> game.PayTestVerifyOrderRequest
+	89,  // 105: nakama.api.Nakama.PayClaimReward:input_type -> game.PayClaimRewardRequest
+	16,  // 106: nakama.api.Nakama.AddFriends:output_type -> google.protobuf.Empty
+	16,  // 107: nakama.api.Nakama.AddGroupUsers:output_type -> google.protobuf.Empty
+	90,  // 108: nakama.api.Nakama.SessionRefresh:output_type -> nakama.api.Session
+	16,  // 109: nakama.api.Nakama.SessionLogout:output_type -> google.protobuf.Empty
+	90,  // 110: nakama.api.Nakama.AuthenticateApple:output_type -> nakama.api.Session
+	90,  // 111: nakama.api.Nakama.AuthenticateCustom:output_type -> nakama.api.Session
+	90,  // 112: nakama.api.Nakama.AuthenticateDevice:output_type -> nakama.api.Session
+	90,  // 113: nakama.api.Nakama.AuthenticateEmail:output_type -> nakama.api.Session
+	90,  // 114: nakama.api.Nakama.AuthenticateFacebook:output_type -> nakama.api.Session
+	90,  // 115: nakama.api.Nakama.AuthenticateFacebookInstantGame:output_type -> nakama.api.Session
+	90,  // 116: nakama.api.Nakama.AuthenticateGameCenter:output_type -> nakama.api.Session
+	90,  // 117: nakama.api.Nakama.AuthenticateGoogle:output_type -> nakama.api.Session
+	90,  // 118: nakama.api.Nakama.AuthenticateSteam:output_type -> nakama.api.Session
+	16,  // 119: nakama.api.Nakama.BanGroupUsers:output_type -> google.protobuf.Empty
+	16,  // 120: nakama.api.Nakama.BlockFriends:output_type -> google.protobuf.Empty
+	91,  // 121: nakama.api.Nakama.CreateGroup:output_type -> nakama.api.Group
+	16,  // 122: nakama.api.Nakama.DeleteAccount:output_type -> google.protobuf.Empty
+	16,  // 123: nakama.api.Nakama.DeleteFriends:output_type -> google.protobuf.Empty
+	16,  // 124: nakama.api.Nakama.DeleteGroup:output_type -> google.protobuf.Empty
+	16,  // 125: nakama.api.Nakama.DeleteLeaderboardRecord:output_type -> google.protobuf.Empty
+	16,  // 126: nakama.api.Nakama.DeleteNotifications:output_type -> google.protobuf.Empty
+	16,  // 127: nakama.api.Nakama.DeleteTournamentRecord:output_type -> google.protobuf.Empty
+	16,  // 128: nakama.api.Nakama.DeleteStorageObjects:output_type -> google.protobuf.Empty
+	16,  // 129: nakama.api.Nakama.Event:output_type -> google.protobuf.Empty
+	92,  // 130: nakama.api.Nakama.GetAccount:output_type -> nakama.api.Account
+	93,  // 131: nakama.api.Nakama.GetUsers:output_type -> nakama.api.Users
+	94,  // 132: nakama.api.Nakama.GetSubscription:output_type -> nakama.api.ValidatedSubscription
+	95,  // 133: nakama.api.Nakama.GetMatchmakerStats:output_type -> nakama.api.MatchmakerStats
+	16,  // 134: nakama.api.Nakama.Healthcheck:output_type -> google.protobuf.Empty
+	16,  // 135: nakama.api.Nakama.ImportFacebookFriends:output_type -> google.protobuf.Empty
+	16,  // 136: nakama.api.Nakama.ImportSteamFriends:output_type -> google.protobuf.Empty
+	16,  // 137: nakama.api.Nakama.JoinGroup:output_type -> google.protobuf.Empty
+	16,  // 138: nakama.api.Nakama.JoinTournament:output_type -> google.protobuf.Empty
+	16,  // 139: nakama.api.Nakama.KickGroupUsers:output_type -> google.protobuf.Empty
+	16,  // 140: nakama.api.Nakama.LeaveGroup:output_type -> google.protobuf.Empty
+	16,  // 141: nakama.api.Nakama.LinkApple:output_type -> google.protobuf.Empty
+	16,  // 142: nakama.api.Nakama.LinkCustom:output_type -> google.protobuf.Empty
+	16,  // 143: nakama.api.Nakama.LinkDevice:output_type -> google.protobuf.Empty
+	16,  // 144: nakama.api.Nakama.LinkEmail:output_type -> google.protobuf.Empty
+	16,  // 145: nakama.api.Nakama.LinkFacebook:output_type -> google.protobuf.Empty
+	16,  // 146: nakama.api.Nakama.LinkFacebookInstantGame:output_type -> google.protobuf.Empty
+	16,  // 147: nakama.api.Nakama.LinkGameCenter:output_type -> google.protobuf.Empty
+	16,  // 148: nakama.api.Nakama.LinkGoogle:output_type -> google.protobuf.Empty
+	16,  // 149: nakama.api.Nakama.LinkSteam:output_type -> google.protobuf.Empty
+	96,  // 150: nakama.api.Nakama.ListChannelMessages:output_type -> nakama.api.ChannelMessageList
+	97,  // 151: nakama.api.Nakama.ListFriends:output_type -> nakama.api.FriendList
+	98,  // 152: nakama.api.Nakama.ListFriendsOfFriends:output_type -> nakama.api.FriendsOfFriendsList
+	99,  // 153: nakama.api.Nakama.ListGroups:output_type -> nakama.api.GroupList
+	100, // 154: nakama.api.Nakama.ListGroupUsers:output_type -> nakama.api.GroupUserList
+	101, // 155: nakama.api.Nakama.ListLeaderboardRecords:output_type -> nakama.api.LeaderboardRecordList
+	101, // 156: nakama.api.Nakama.ListLeaderboardRecordsAroundOwner:output_type -> nakama.api.LeaderboardRecordList
+	102, // 157: nakama.api.Nakama.ListMatches:output_type -> nakama.api.MatchList
+	103, // 158: nakama.api.Nakama.ListNotifications:output_type -> nakama.api.NotificationList
+	104, // 159: nakama.api.Nakama.ListStorageObjects:output_type -> nakama.api.StorageObjectList
+	105, // 160: nakama.api.Nakama.ListSubscriptions:output_type -> nakama.api.SubscriptionList
+	106, // 161: nakama.api.Nakama.ListTournaments:output_type -> nakama.api.TournamentList
+	107, // 162: nakama.api.Nakama.ListTournamentRecords:output_type -> nakama.api.TournamentRecordList
+	107, // 163: nakama.api.Nakama.ListTournamentRecordsAroundOwner:output_type -> nakama.api.TournamentRecordList
+	108, // 164: nakama.api.Nakama.ListUserGroups:output_type -> nakama.api.UserGroupList
+	16,  // 165: nakama.api.Nakama.PromoteGroupUsers:output_type -> google.protobuf.Empty
+	16,  // 166: nakama.api.Nakama.DemoteGroupUsers:output_type -> google.protobuf.Empty
+	109, // 167: nakama.api.Nakama.ReadStorageObjects:output_type -> nakama.api.StorageObjects
+	59,  // 168: nakama.api.Nakama.RpcFunc:output_type -> nakama.api.Rpc
+	16,  // 169: nakama.api.Nakama.UnlinkApple:output_type -> google.protobuf.Empty
+	16,  // 170: nakama.api.Nakama.UnlinkCustom:output_type -> google.protobuf.Empty
+	16,  // 171: nakama.api.Nakama.UnlinkDevice:output_type -> google.protobuf.Empty
+	16,  // 172: nakama.api.Nakama.UnlinkEmail:output_type -> google.protobuf.Empty
+	16,  // 173: nakama.api.Nakama.UnlinkFacebook:output_type -> google.protobuf.Empty
+	16,  // 174: nakama.api.Nakama.UnlinkFacebookInstantGame:output_type -> google.protobuf.Empty
+	16,  // 175: nakama.api.Nakama.UnlinkGameCenter:output_type -> google.protobuf.Empty
+	16,  // 176: nakama.api.Nakama.UnlinkGoogle:output_type -> google.protobuf.Empty
+	16,  // 177: nakama.api.Nakama.UnlinkSteam:output_type -> google.protobuf.Empty
+	16,  // 178: nakama.api.Nakama.UpdateAccount:output_type -> google.protobuf.Empty
+	16,  // 179: nakama.api.Nakama.UpdateGroup:output_type -> google.protobuf.Empty
+	110, // 180: nakama.api.Nakama.ValidatePurchaseApple:output_type -> nakama.api.ValidatePurchaseResponse
+	111, // 181: nakama.api.Nakama.ValidateSubscriptionApple:output_type -> nakama.api.ValidateSubscriptionResponse
+	110, // 182: nakama.api.Nakama.ValidatePurchaseGoogle:output_type -> nakama.api.ValidatePurchaseResponse
+	111, // 183: nakama.api.Nakama.ValidateSubscriptionGoogle:output_type -> nakama.api.ValidateSubscriptionResponse
+	110, // 184: nakama.api.Nakama.ValidatePurchaseHuawei:output_type -> nakama.api.ValidatePurchaseResponse
+	110, // 185: nakama.api.Nakama.ValidatePurchaseFacebookInstant:output_type -> nakama.api.ValidatePurchaseResponse
+	112, // 186: nakama.api.Nakama.WriteLeaderboardRecord:output_type -> nakama.api.LeaderboardRecord
+	113, // 187: nakama.api.Nakama.WriteStorageObjects:output_type -> nakama.api.StorageObjectAcks
+	112, // 188: nakama.api.Nakama.WriteTournamentRecord:output_type -> nakama.api.LeaderboardRecord
+	114, // 189: nakama.api.Nakama.RedeemGift:output_type -> game.RedeemGiftResponse
+	16,  // 190: nakama.api.Nakama.Feedback:output_type -> google.protobuf.Empty
+	90,  // 191: nakama.api.Nakama.AuthenticateWechat:output_type -> nakama.api.Session
+	90,  // 192: nakama.api.Nakama.AuthenticateTikTok:output_type -> nakama.api.Session
+	16,  // 193: nakama.api.Nakama.SubmitBeInvited:output_type -> google.protobuf.Empty
+	115, // 194: nakama.api.Nakama.ListInvitee:output_type -> game.ListInviteeResponse
+	16,  // 195: nakama.api.Nakama.ClaimInviteReward:output_type -> google.protobuf.Empty
+	116, // 196: nakama.api.Nakama.GetGameTime:output_type -> game.GetGameTimeResponse
+	117, // 197: nakama.api.Nakama.ListPublishedAnnouncements:output_type -> game.ListPublishedAnnouncementsResponse
+	118, // 198: nakama.api.Nakama.MarkNotificationsRead:output_type -> nakama.api.MarkNotificationsReadResponse
+	119, // 199: nakama.api.Nakama.ClaimNotificationAttachments:output_type -> nakama.api.ClaimNotificationAttachmentsResponse
+	120, // 200: nakama.api.Nakama.SaveHomeLevelData:output_type -> game.SaveHomeLevelDataResponse
+	121, // 201: nakama.api.Nakama.GetHomeLevelData:output_type -> game.GetHomeLevelDataResponse
+	16,  // 202: nakama.api.Nakama.ResetHomeLevelData:output_type -> google.protobuf.Empty
+	122, // 203: nakama.api.Nakama.OperateWallet:output_type -> game.WalletResponse
+	123, // 204: nakama.api.Nakama.GetChallenge:output_type -> game.GetChallengeResponse
+	124, // 205: nakama.api.Nakama.JoinChallenge:output_type -> game.JoinChallengeResponse
+	125, // 206: nakama.api.Nakama.GainChallengeReward:output_type -> game.GainChallengeRewardResponse
+	126, // 207: nakama.api.Nakama.GetChallengeTopStats:output_type -> game.GetChallengeTopStatsResponse
+	127, // 208: nakama.api.Nakama.CheckVipStatus:output_type -> game.CheckVipStatusResponse
+	128, // 209: nakama.api.Nakama.PayVerifyOrder:output_type -> game.PayVerifyOrderResponse
+	128, // 210: nakama.api.Nakama.PayTestVerifyOrder:output_type -> game.PayVerifyOrderResponse
+	129, // 211: nakama.api.Nakama.PayClaimReward:output_type -> game.PayClaimRewardResponse
+	106, // [106:212] is the sub-list for method output_type
+	0,   // [0:106] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name

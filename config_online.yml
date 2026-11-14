@@ -31,8 +31,17 @@ console:
 
 
 social:
+  wechat:
+    app_id: "wxa9196a87ebca10b3"
+    app_secret: "4fdf5f42e9973bbc38dc1418b8dd5069"
   tiktok:
     app_id: "ttc67fb0c2581929cf07"
     app_secret: "180522af1be78200e89c5aa52fb6b192b5e61fb9"
+
+runtime:
+  # ⚠️ 仅本地 / Editor 联调：开启后 PayTestVerifyOrder 可跳过 SF 订单校验直接生成订单。
+  # 生产配置（/opt/nakama/local.yml）绝不能带这一项，否则可伪造订单领取奖励。
+  env:
+    - "PAY_ALLOW_TEST_VERIFY=1"
 
 

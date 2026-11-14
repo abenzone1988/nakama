@@ -121,53 +121,53 @@ func (OperateWalletRequest_WalletOperationOption) EnumDescriptor() ([]byte, []in
 	return file_msg_proto_rawDescGZIP(), []int{29, 0}
 }
 
-type PayOrderRequest_PayAction int32
+type PayClaimRewardRequest_ClaimAction int32
 
 const (
-	PayOrderRequest_PAY_VERIFY             PayOrderRequest_PayAction = 0
-	PayOrderRequest_PAY_CLAIM_FIRST_CHARGE PayOrderRequest_PayAction = 1
-	PayOrderRequest_PAY_CLAIM_CARD         PayOrderRequest_PayAction = 2
+	PayClaimRewardRequest_CLAIM_ACTION_DELIVER      PayClaimRewardRequest_ClaimAction = 0 // 支付订单发货，需先完成订单校验
+	PayClaimRewardRequest_CLAIM_ACTION_FIRST_CHARGE PayClaimRewardRequest_ClaimAction = 1 // 领取首充当日奖励
+	PayClaimRewardRequest_CLAIM_ACTION_CARD         PayClaimRewardRequest_ClaimAction = 2 // 领取月卡当日奖励
 )
 
-// Enum value maps for PayOrderRequest_PayAction.
+// Enum value maps for PayClaimRewardRequest_ClaimAction.
 var (
-	PayOrderRequest_PayAction_name = map[int32]string{
-		0: "PAY_VERIFY",
-		1: "PAY_CLAIM_FIRST_CHARGE",
-		2: "PAY_CLAIM_CARD",
+	PayClaimRewardRequest_ClaimAction_name = map[int32]string{
+		0: "CLAIM_ACTION_DELIVER",
+		1: "CLAIM_ACTION_FIRST_CHARGE",
+		2: "CLAIM_ACTION_CARD",
 	}
-	PayOrderRequest_PayAction_value = map[string]int32{
-		"PAY_VERIFY":             0,
-		"PAY_CLAIM_FIRST_CHARGE": 1,
-		"PAY_CLAIM_CARD":         2,
+	PayClaimRewardRequest_ClaimAction_value = map[string]int32{
+		"CLAIM_ACTION_DELIVER":      0,
+		"CLAIM_ACTION_FIRST_CHARGE": 1,
+		"CLAIM_ACTION_CARD":         2,
 	}
 )
 
-func (x PayOrderRequest_PayAction) Enum() *PayOrderRequest_PayAction {
-	p := new(PayOrderRequest_PayAction)
+func (x PayClaimRewardRequest_ClaimAction) Enum() *PayClaimRewardRequest_ClaimAction {
+	p := new(PayClaimRewardRequest_ClaimAction)
 	*p = x
 	return p
 }
 
-func (x PayOrderRequest_PayAction) String() string {
+func (x PayClaimRewardRequest_ClaimAction) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PayOrderRequest_PayAction) Descriptor() protoreflect.EnumDescriptor {
+func (PayClaimRewardRequest_ClaimAction) Descriptor() protoreflect.EnumDescriptor {
 	return file_msg_proto_enumTypes[2].Descriptor()
 }
 
-func (PayOrderRequest_PayAction) Type() protoreflect.EnumType {
+func (PayClaimRewardRequest_ClaimAction) Type() protoreflect.EnumType {
 	return &file_msg_proto_enumTypes[2]
 }
 
-func (x PayOrderRequest_PayAction) Number() protoreflect.EnumNumber {
+func (x PayClaimRewardRequest_ClaimAction) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PayOrderRequest_PayAction.Descriptor instead.
-func (PayOrderRequest_PayAction) EnumDescriptor() ([]byte, []int) {
-	return file_msg_proto_rawDescGZIP(), []int{41, 0}
+// Deprecated: Use PayClaimRewardRequest_ClaimAction.Descriptor instead.
+func (PayClaimRewardRequest_ClaimAction) EnumDescriptor() ([]byte, []int) {
+	return file_msg_proto_rawDescGZIP(), []int{44, 0}
 }
 
 type RedeemGiftRequest struct {
@@ -2773,37 +2773,32 @@ func (x *CheckVipStatusResponse) GetSignature() string {
 	return ""
 }
 
-// 支付订单请求：支付校验发货、每日领取共用
-// 支付回调校验 + 发货
-// 领取首充当日奖励
-// 领取月卡当日奖励
-type PayOrderRequest struct {
-	state           protoimpl.MessageState    `protogen:"open.v1"`
-	Action          PayOrderRequest_PayAction `protobuf:"varint,1,opt,name=action,proto3,enum=game.PayOrderRequest_PayAction" json:"action,omitempty"`
-	OrderId         string                    `protobuf:"bytes,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`                            // Google 订单号，仅用于订单记录
-	ProductId       string                    `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`                      // Google Play 商品ID（TplPay.googleId）
-	PurchaseToken   string                    `protobuf:"bytes,4,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"`          // Google Play 购买 token，全局幂等键
-	PackageName     string                    `protobuf:"bytes,5,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`                // 应用包名
-	TzOffsetMinutes int32                     `protobuf:"varint,6,opt,name=tz_offset_minutes,json=tzOffsetMinutes,proto3" json:"tz_offset_minutes,omitempty"` // 客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定
-	IsTest          bool                      `protobuf:"varint,7,opt,name=is_test,json=isTest,proto3" json:"is_test,omitempty"`                              // Debug 包，用于订单环境记录
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+// 订单校验请求：客户端支付成功后先校验订单，校验通过后才可请求奖励。
+type PayVerifyOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`                   // Google 订单号，仅用于订单记录
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`             // Google Play 商品ID（TplPay.googleId）
+	PurchaseToken string                 `protobuf:"bytes,3,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"` // Google Play 购买 token，全局幂等键
+	PackageName   string                 `protobuf:"bytes,4,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`       // 应用包名
+	IsTest        bool                   `protobuf:"varint,5,opt,name=is_test,json=isTest,proto3" json:"is_test,omitempty"`                     // Debug 包，用于订单环境记录
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PayOrderRequest) Reset() {
-	*x = PayOrderRequest{}
+func (x *PayVerifyOrderRequest) Reset() {
+	*x = PayVerifyOrderRequest{}
 	mi := &file_msg_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PayOrderRequest) String() string {
+func (x *PayVerifyOrderRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PayOrderRequest) ProtoMessage() {}
+func (*PayVerifyOrderRequest) ProtoMessage() {}
 
-func (x *PayOrderRequest) ProtoReflect() protoreflect.Message {
+func (x *PayVerifyOrderRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_msg_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2815,87 +2810,72 @@ func (x *PayOrderRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PayOrderRequest.ProtoReflect.Descriptor instead.
-func (*PayOrderRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use PayVerifyOrderRequest.ProtoReflect.Descriptor instead.
+func (*PayVerifyOrderRequest) Descriptor() ([]byte, []int) {
 	return file_msg_proto_rawDescGZIP(), []int{41}
 }
 
-func (x *PayOrderRequest) GetAction() PayOrderRequest_PayAction {
-	if x != nil {
-		return x.Action
-	}
-	return PayOrderRequest_PAY_VERIFY
-}
-
-func (x *PayOrderRequest) GetOrderId() string {
+func (x *PayVerifyOrderRequest) GetOrderId() string {
 	if x != nil {
 		return x.OrderId
 	}
 	return ""
 }
 
-func (x *PayOrderRequest) GetProductId() string {
+func (x *PayVerifyOrderRequest) GetProductId() string {
 	if x != nil {
 		return x.ProductId
 	}
 	return ""
 }
 
-func (x *PayOrderRequest) GetPurchaseToken() string {
+func (x *PayVerifyOrderRequest) GetPurchaseToken() string {
 	if x != nil {
 		return x.PurchaseToken
 	}
 	return ""
 }
 
-func (x *PayOrderRequest) GetPackageName() string {
+func (x *PayVerifyOrderRequest) GetPackageName() string {
 	if x != nil {
 		return x.PackageName
 	}
 	return ""
 }
 
-func (x *PayOrderRequest) GetTzOffsetMinutes() int32 {
-	if x != nil {
-		return x.TzOffsetMinutes
-	}
-	return 0
-}
-
-func (x *PayOrderRequest) GetIsTest() bool {
+func (x *PayVerifyOrderRequest) GetIsTest() bool {
 	if x != nil {
 		return x.IsTest
 	}
 	return false
 }
 
-type PayOrderResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Code            int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"` // 0 成功；1001 首充已购买过；1002 订单校验失败；1003 不可领取；1004 商品未配置；1005 内部错误
-	Msg             string                 `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
-	Wallet          *Wallet                `protobuf:"bytes,3,opt,name=wallet,proto3" json:"wallet,omitempty"`                                            // 发放后的钱包快照，仅在入账时返回
-	Items           []*Item                `protobuf:"bytes,4,rep,name=items,proto3" json:"items,omitempty"`                                              // 需客户端入包的道具
-	RewardIds       string                 `protobuf:"bytes,5,opt,name=reward_ids,json=rewardIds,proto3" json:"reward_ids,omitempty"`                     // 本次发放的 TplReward id，逗号分隔
-	FirstChargeJson string                 `protobuf:"bytes,6,opt,name=first_charge_json,json=firstChargeJson,proto3" json:"first_charge_json,omitempty"` // Home/FirstCharge 最新内容
-	CardJson        string                 `protobuf:"bytes,7,opt,name=card_json,json=cardJson,proto3" json:"card_json,omitempty"`                        // Home/SevenDayAdvCard 最新内容
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+type PayVerifyOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"` // 0 成功；1002 订单校验失败；1004 商品未配置；1005 内部错误
+	Msg           string                 `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
+	ProductId     string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`             // Google Play 商品ID（回显）
+	ProductKey    string                 `protobuf:"bytes,4,opt,name=product_key,json=productKey,proto3" json:"product_key,omitempty"`          // 业务商品键（TplPay.id）
+	Delivered     bool                   `protobuf:"varint,5,opt,name=delivered,proto3" json:"delivered,omitempty"`                             // 该订单是否已发货，已发货则无需再请求奖励
+	PurchaseToken string                 `protobuf:"bytes,6,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"` // 购买 token（回显；测试接口未传时返回自动生成的 token）
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PayOrderResponse) Reset() {
-	*x = PayOrderResponse{}
+func (x *PayVerifyOrderResponse) Reset() {
+	*x = PayVerifyOrderResponse{}
 	mi := &file_msg_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PayOrderResponse) String() string {
+func (x *PayVerifyOrderResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PayOrderResponse) ProtoMessage() {}
+func (*PayVerifyOrderResponse) ProtoMessage() {}
 
-func (x *PayOrderResponse) ProtoReflect() protoreflect.Message {
+func (x *PayVerifyOrderResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_msg_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2907,54 +2887,247 @@ func (x *PayOrderResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PayOrderResponse.ProtoReflect.Descriptor instead.
-func (*PayOrderResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use PayVerifyOrderResponse.ProtoReflect.Descriptor instead.
+func (*PayVerifyOrderResponse) Descriptor() ([]byte, []int) {
 	return file_msg_proto_rawDescGZIP(), []int{42}
 }
 
-func (x *PayOrderResponse) GetCode() int32 {
+func (x *PayVerifyOrderResponse) GetCode() int32 {
 	if x != nil {
 		return x.Code
 	}
 	return 0
 }
 
-func (x *PayOrderResponse) GetMsg() string {
+func (x *PayVerifyOrderResponse) GetMsg() string {
 	if x != nil {
 		return x.Msg
 	}
 	return ""
 }
 
-func (x *PayOrderResponse) GetWallet() *Wallet {
+func (x *PayVerifyOrderResponse) GetProductId() string {
 	if x != nil {
-		return x.Wallet
+		return x.ProductId
 	}
-	return nil
+	return ""
 }
 
-func (x *PayOrderResponse) GetItems() []*Item {
+func (x *PayVerifyOrderResponse) GetProductKey() string {
 	if x != nil {
-		return x.Items
+		return x.ProductKey
 	}
-	return nil
+	return ""
 }
 
-func (x *PayOrderResponse) GetRewardIds() string {
+func (x *PayVerifyOrderResponse) GetDelivered() bool {
+	if x != nil {
+		return x.Delivered
+	}
+	return false
+}
+
+func (x *PayVerifyOrderResponse) GetPurchaseToken() string {
+	if x != nil {
+		return x.PurchaseToken
+	}
+	return ""
+}
+
+// 测试订单校验请求：Editor/本地环境没有 SF SDK，跳过真实校验直接生成订单。
+// 订单号和购买 token 由服务端每次生成，调用方无需传入。
+// 仅当服务端 runtime.env 配置 PAY_ALLOW_TEST_VERIFY=1 时开放。
+type PayTestVerifyOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"` // Google Play 商品ID（TplPay.googleId）
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayTestVerifyOrderRequest) Reset() {
+	*x = PayTestVerifyOrderRequest{}
+	mi := &file_msg_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayTestVerifyOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayTestVerifyOrderRequest) ProtoMessage() {}
+
+func (x *PayTestVerifyOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msg_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayTestVerifyOrderRequest.ProtoReflect.Descriptor instead.
+func (*PayTestVerifyOrderRequest) Descriptor() ([]byte, []int) {
+	return file_msg_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *PayTestVerifyOrderRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+// 请求奖励：支付订单发货、首充每日领取、月卡每日领取
+type PayClaimRewardRequest struct {
+	state           protoimpl.MessageState            `protogen:"open.v1"`
+	Action          PayClaimRewardRequest_ClaimAction `protobuf:"varint,1,opt,name=action,proto3,enum=game.PayClaimRewardRequest_ClaimAction" json:"action,omitempty"`
+	OrderId         string                            `protobuf:"bytes,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`                            // Google 订单号，仅用于发货记录
+	ProductId       string                            `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`                      // Google Play 商品ID（TplPay.googleId）
+	PurchaseToken   string                            `protobuf:"bytes,4,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"`          // Google Play 购买 token，全局幂等键
+	TzOffsetMinutes int32                             `protobuf:"varint,5,opt,name=tz_offset_minutes,json=tzOffsetMinutes,proto3" json:"tz_offset_minutes,omitempty"` // 客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PayClaimRewardRequest) Reset() {
+	*x = PayClaimRewardRequest{}
+	mi := &file_msg_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayClaimRewardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayClaimRewardRequest) ProtoMessage() {}
+
+func (x *PayClaimRewardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msg_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayClaimRewardRequest.ProtoReflect.Descriptor instead.
+func (*PayClaimRewardRequest) Descriptor() ([]byte, []int) {
+	return file_msg_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *PayClaimRewardRequest) GetAction() PayClaimRewardRequest_ClaimAction {
+	if x != nil {
+		return x.Action
+	}
+	return PayClaimRewardRequest_CLAIM_ACTION_DELIVER
+}
+
+func (x *PayClaimRewardRequest) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *PayClaimRewardRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *PayClaimRewardRequest) GetPurchaseToken() string {
+	if x != nil {
+		return x.PurchaseToken
+	}
+	return ""
+}
+
+func (x *PayClaimRewardRequest) GetTzOffsetMinutes() int32 {
+	if x != nil {
+		return x.TzOffsetMinutes
+	}
+	return 0
+}
+
+type PayClaimRewardResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Code            int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"` // 0 成功；1001 首充已购买过；1002 订单未校验；1003 不可领取；1004 商品未配置；1005 内部错误
+	Msg             string                 `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
+	RewardIds       string                 `protobuf:"bytes,5,opt,name=reward_ids,json=rewardIds,proto3" json:"reward_ids,omitempty"`                     // 本次应发放的 TplReward id，逗号分隔，客户端据此本地处理奖励
+	FirstChargeJson string                 `protobuf:"bytes,6,opt,name=first_charge_json,json=firstChargeJson,proto3" json:"first_charge_json,omitempty"` // Home/FirstCharge 最新内容
+	CardJson        string                 `protobuf:"bytes,7,opt,name=card_json,json=cardJson,proto3" json:"card_json,omitempty"`                        // Home/SevenDayAdvCard 最新内容
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PayClaimRewardResponse) Reset() {
+	*x = PayClaimRewardResponse{}
+	mi := &file_msg_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayClaimRewardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayClaimRewardResponse) ProtoMessage() {}
+
+func (x *PayClaimRewardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msg_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayClaimRewardResponse.ProtoReflect.Descriptor instead.
+func (*PayClaimRewardResponse) Descriptor() ([]byte, []int) {
+	return file_msg_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *PayClaimRewardResponse) GetCode() int32 {
+	if x != nil {
+		return x.Code
+	}
+	return 0
+}
+
+func (x *PayClaimRewardResponse) GetMsg() string {
+	if x != nil {
+		return x.Msg
+	}
+	return ""
+}
+
+func (x *PayClaimRewardResponse) GetRewardIds() string {
 	if x != nil {
 		return x.RewardIds
 	}
 	return ""
 }
 
-func (x *PayOrderResponse) GetFirstChargeJson() string {
+func (x *PayClaimRewardResponse) GetFirstChargeJson() string {
 	if x != nil {
 		return x.FirstChargeJson
 	}
 	return ""
 }
 
-func (x *PayOrderResponse) GetCardJson() string {
+func (x *PayClaimRewardResponse) GetCardJson() string {
 	if x != nil {
 		return x.CardJson
 	}
@@ -3174,31 +3347,44 @@ const file_msg_proto_rawDesc = "" +
 	"\x16CheckVipStatusResponse\x12\x1f\n" +
 	"\vexpire_time\x18\x01 \x01(\x03R\n" +
 	"expireTime\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\tR\tsignature\"\xe0\x02\n" +
-	"\x0fPayOrderRequest\x127\n" +
-	"\x06action\x18\x01 \x01(\x0e2\x1f.game.PayOrderRequest.PayActionR\x06action\x12\x19\n" +
+	"\tsignature\x18\x02 \x01(\tR\tsignature\"\xb4\x01\n" +
+	"\x15PayVerifyOrderRequest\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x02 \x01(\tR\tproductId\x12%\n" +
+	"\x0epurchase_token\x18\x03 \x01(\tR\rpurchaseToken\x12!\n" +
+	"\fpackage_name\x18\x04 \x01(\tR\vpackageName\x12\x17\n" +
+	"\ais_test\x18\x05 \x01(\bR\x06isTest\"\xc3\x01\n" +
+	"\x16PayVerifyOrderResponse\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x10\n" +
+	"\x03msg\x18\x02 \x01(\tR\x03msg\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x03 \x01(\tR\tproductId\x12\x1f\n" +
+	"\vproduct_key\x18\x04 \x01(\tR\n" +
+	"productKey\x12\x1c\n" +
+	"\tdelivered\x18\x05 \x01(\bR\tdelivered\x12%\n" +
+	"\x0epurchase_token\x18\x06 \x01(\tR\rpurchaseToken\":\n" +
+	"\x19PayTestVerifyOrderRequest\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\"\xc4\x02\n" +
+	"\x15PayClaimRewardRequest\x12?\n" +
+	"\x06action\x18\x01 \x01(\x0e2'.game.PayClaimRewardRequest.ClaimActionR\x06action\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\tR\aorderId\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x03 \x01(\tR\tproductId\x12%\n" +
-	"\x0epurchase_token\x18\x04 \x01(\tR\rpurchaseToken\x12!\n" +
-	"\fpackage_name\x18\x05 \x01(\tR\vpackageName\x12*\n" +
-	"\x11tz_offset_minutes\x18\x06 \x01(\x05R\x0ftzOffsetMinutes\x12\x17\n" +
-	"\ais_test\x18\a \x01(\bR\x06isTest\"K\n" +
-	"\tPayAction\x12\x0e\n" +
-	"\n" +
-	"PAY_VERIFY\x10\x00\x12\x1a\n" +
-	"\x16PAY_CLAIM_FIRST_CHARGE\x10\x01\x12\x12\n" +
-	"\x0ePAY_CLAIM_CARD\x10\x02\"\xe8\x01\n" +
-	"\x10PayOrderResponse\x12\x12\n" +
+	"\x0epurchase_token\x18\x04 \x01(\tR\rpurchaseToken\x12*\n" +
+	"\x11tz_offset_minutes\x18\x05 \x01(\x05R\x0ftzOffsetMinutes\"]\n" +
+	"\vClaimAction\x12\x18\n" +
+	"\x14CLAIM_ACTION_DELIVER\x10\x00\x12\x1d\n" +
+	"\x19CLAIM_ACTION_FIRST_CHARGE\x10\x01\x12\x15\n" +
+	"\x11CLAIM_ACTION_CARD\x10\x02\"\xb2\x01\n" +
+	"\x16PayClaimRewardResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x10\n" +
-	"\x03msg\x18\x02 \x01(\tR\x03msg\x12$\n" +
-	"\x06wallet\x18\x03 \x01(\v2\f.game.WalletR\x06wallet\x12 \n" +
-	"\x05items\x18\x04 \x03(\v2\n" +
-	".game.ItemR\x05items\x12\x1d\n" +
+	"\x03msg\x18\x02 \x01(\tR\x03msg\x12\x1d\n" +
 	"\n" +
 	"reward_ids\x18\x05 \x01(\tR\trewardIds\x12*\n" +
 	"\x11first_charge_json\x18\x06 \x01(\tR\x0ffirstChargeJson\x12\x1b\n" +
-	"\tcard_json\x18\a \x01(\tR\bcardJson*r\n" +
+	"\tcard_json\x18\a \x01(\tR\bcardJsonJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05*r\n" +
 	"\fCurrencyType\x12\x1d\n" +
 	"\x19CURRENCY_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CURRENCY_TYPE_COIN\x10\x01\x12\x15\n" +
@@ -3219,11 +3405,11 @@ func file_msg_proto_rawDescGZIP() []byte {
 }
 
 var file_msg_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_msg_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_msg_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_msg_proto_goTypes = []any{
 	(CurrencyType)(0), // 0: game.CurrencyType
 	(OperateWalletRequest_WalletOperationOption)(0), // 1: game.OperateWalletRequest.WalletOperationOption
-	(PayOrderRequest_PayAction)(0),                  // 2: game.PayOrderRequest.PayAction
+	(PayClaimRewardRequest_ClaimAction)(0),          // 2: game.PayClaimRewardRequest.ClaimAction
 	(*RedeemGiftRequest)(nil),                       // 3: game.RedeemGiftRequest
 	(*RedeemGiftResponse)(nil),                      // 4: game.RedeemGiftResponse
 	(*FeedbackRequest)(nil),                         // 5: game.FeedbackRequest
@@ -3265,19 +3451,22 @@ var file_msg_proto_goTypes = []any{
 	(*TopThreeStats)(nil),                           // 41: game.TopThreeStats
 	(*GetChallengeTopStatsResponse)(nil),            // 42: game.GetChallengeTopStatsResponse
 	(*CheckVipStatusResponse)(nil),                  // 43: game.CheckVipStatusResponse
-	(*PayOrderRequest)(nil),                         // 44: game.PayOrderRequest
-	(*PayOrderResponse)(nil),                        // 45: game.PayOrderResponse
-	(*timestamppb.Timestamp)(nil),                   // 46: google.protobuf.Timestamp
+	(*PayVerifyOrderRequest)(nil),                   // 44: game.PayVerifyOrderRequest
+	(*PayVerifyOrderResponse)(nil),                  // 45: game.PayVerifyOrderResponse
+	(*PayTestVerifyOrderRequest)(nil),               // 46: game.PayTestVerifyOrderRequest
+	(*PayClaimRewardRequest)(nil),                   // 47: game.PayClaimRewardRequest
+	(*PayClaimRewardResponse)(nil),                  // 48: game.PayClaimRewardResponse
+	(*timestamppb.Timestamp)(nil),                   // 49: google.protobuf.Timestamp
 }
 var file_msg_proto_depIdxs = []int32{
 	18, // 0: game.RedeemGiftResponse.reward:type_name -> game.Reward
-	46, // 1: game.GetGameTimeResponse.game_time:type_name -> google.protobuf.Timestamp
-	46, // 2: game.AnnouncementInfo.create_time:type_name -> google.protobuf.Timestamp
-	46, // 3: game.AnnouncementInfo.update_time:type_name -> google.protobuf.Timestamp
+	49, // 1: game.GetGameTimeResponse.game_time:type_name -> google.protobuf.Timestamp
+	49, // 2: game.AnnouncementInfo.create_time:type_name -> google.protobuf.Timestamp
+	49, // 3: game.AnnouncementInfo.update_time:type_name -> google.protobuf.Timestamp
 	13, // 4: game.ListPublishedAnnouncementsResponse.announcements:type_name -> game.AnnouncementInfo
 	16, // 5: game.Reward.wallet:type_name -> game.Wallet
 	17, // 6: game.Reward.items:type_name -> game.Item
-	46, // 7: game.HomeLevelData.update_time:type_name -> google.protobuf.Timestamp
+	49, // 7: game.HomeLevelData.update_time:type_name -> google.protobuf.Timestamp
 	19, // 8: game.GetHomeLevelDataResponse.level_data:type_name -> game.HomeLevelData
 	16, // 9: game.AddWalletResponse.wallet_updated:type_name -> game.Wallet
 	16, // 10: game.AddWalletResponse.wallet_previous:type_name -> game.Wallet
@@ -3289,28 +3478,26 @@ var file_msg_proto_depIdxs = []int32{
 	1,  // 16: game.OperateWalletRequest.option:type_name -> game.OperateWalletRequest.WalletOperationOption
 	16, // 17: game.WalletResponse.wallet_updated:type_name -> game.Wallet
 	16, // 18: game.WalletResponse.wallet_previous:type_name -> game.Wallet
-	46, // 19: game.Challenge.open:type_name -> google.protobuf.Timestamp
-	46, // 20: game.Challenge.close:type_name -> google.protobuf.Timestamp
-	46, // 21: game.Challenge.end:type_name -> google.protobuf.Timestamp
-	46, // 22: game.Challenge.over:type_name -> google.protobuf.Timestamp
-	46, // 23: game.JoinChallengeStatus.joined:type_name -> google.protobuf.Timestamp
-	46, // 24: game.JoinChallengeStatus.over:type_name -> google.protobuf.Timestamp
-	46, // 25: game.JoinChallengeStatus.open:type_name -> google.protobuf.Timestamp
-	46, // 26: game.JoinChallengeStatus.close:type_name -> google.protobuf.Timestamp
-	46, // 27: game.JoinChallengeStatus.end:type_name -> google.protobuf.Timestamp
+	49, // 19: game.Challenge.open:type_name -> google.protobuf.Timestamp
+	49, // 20: game.Challenge.close:type_name -> google.protobuf.Timestamp
+	49, // 21: game.Challenge.end:type_name -> google.protobuf.Timestamp
+	49, // 22: game.Challenge.over:type_name -> google.protobuf.Timestamp
+	49, // 23: game.JoinChallengeStatus.joined:type_name -> google.protobuf.Timestamp
+	49, // 24: game.JoinChallengeStatus.over:type_name -> google.protobuf.Timestamp
+	49, // 25: game.JoinChallengeStatus.open:type_name -> google.protobuf.Timestamp
+	49, // 26: game.JoinChallengeStatus.close:type_name -> google.protobuf.Timestamp
+	49, // 27: game.JoinChallengeStatus.end:type_name -> google.protobuf.Timestamp
 	34, // 28: game.GetChallengeResponse.challenges:type_name -> game.Challenge
 	35, // 29: game.GetChallengeResponse.joined:type_name -> game.JoinChallengeStatus
 	34, // 30: game.JoinChallengeResponse.challenge:type_name -> game.Challenge
 	18, // 31: game.GainChallengeRewardResponse.reward:type_name -> game.Reward
 	41, // 32: game.GetChallengeTopStatsResponse.stats:type_name -> game.TopThreeStats
-	2,  // 33: game.PayOrderRequest.action:type_name -> game.PayOrderRequest.PayAction
-	16, // 34: game.PayOrderResponse.wallet:type_name -> game.Wallet
-	17, // 35: game.PayOrderResponse.items:type_name -> game.Item
-	36, // [36:36] is the sub-list for method output_type
-	36, // [36:36] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	2,  // 33: game.PayClaimRewardRequest.action:type_name -> game.PayClaimRewardRequest.ClaimAction
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_msg_proto_init() }
@@ -3324,7 +3511,7 @@ func file_msg_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_msg_proto_rawDesc), len(file_msg_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   43,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

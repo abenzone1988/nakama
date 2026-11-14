@@ -313,31 +313,50 @@ message CheckVipStatusResponse {
 
 // ---------------- 支付订单 ----------------
 
-// 支付订单请求：支付校验发货、每日领取共用
-// 支付回调校验 + 发货
-// 领取首充当日奖励
-// 领取月卡当日奖励
-message PayOrderRequest {
-  enum PayAction {
-    PAY_VERIFY = 0;
-    PAY_CLAIM_FIRST_CHARGE = 1;
-    PAY_CLAIM_CARD = 2;
-  }
-  PayAction action = 1;
-  string order_id = 2;          // Google 订单号，仅用于订单记录
-  string product_id = 3;        // Google Play 商品ID（TplPay.googleId）
-  string purchase_token = 4;    // Google Play 购买 token，全局幂等键
-  string package_name = 5;      // 应用包名
-  int32 tz_offset_minutes = 6;  // 客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定
-  bool is_test = 7;             // Debug 包，用于订单环境记录
+// 订单校验请求：客户端支付成功后先校验订单，校验通过后才可请求奖励。
+message PayVerifyOrderRequest {
+  string order_id = 1;          // Google 订单号，仅用于订单记录
+  string product_id = 2;        // Google Play 商品ID（TplPay.googleId）
+  string purchase_token = 3;    // Google Play 购买 token，全局幂等键
+  string package_name = 4;      // 应用包名
+  bool is_test = 5;             // Debug 包，用于订单环境记录
 }
 
-message PayOrderResponse {
-  int32 code = 1;               // 0 成功；1001 首充已购买过；1002 订单校验失败；1003 不可领取；1004 商品未配置；1005 内部错误
+message PayVerifyOrderResponse {
+  int32 code = 1;               // 0 成功；1002 订单校验失败；1004 商品未配置；1005 内部错误
   string msg = 2;
-  Wallet wallet = 3;            // 发放后的钱包快照，仅在入账时返回
-  repeated Item items = 4;      // 需客户端入包的道具
-  string reward_ids = 5;        // 本次发放的 TplReward id，逗号分隔
+  string product_id = 3;        // Google Play 商品ID（回显）
+  string product_key = 4;       // 业务商品键（TplPay.id）
+  bool delivered = 5;           // 该订单是否已发货，已发货则无需再请求奖励
+  string purchase_token = 6;    // 购买 token（回显；测试接口未传时返回自动生成的 token）
+}
+
+// 测试订单校验请求：Editor/本地环境没有 SF SDK，跳过真实校验直接生成订单。
+// 订单号和购买 token 由服务端每次生成，调用方无需传入。
+// 仅当服务端 runtime.env 配置 PAY_ALLOW_TEST_VERIFY=1 时开放。
+message PayTestVerifyOrderRequest {
+  string product_id = 1;        // Google Play 商品ID（TplPay.googleId）
+}
+
+// 请求奖励：支付订单发货、首充每日领取、月卡每日领取
+message PayClaimRewardRequest {
+  enum ClaimAction {
+    CLAIM_ACTION_DELIVER = 0;        // 支付订单发货，需先完成订单校验
+    CLAIM_ACTION_FIRST_CHARGE = 1;   // 领取首充当日奖励
+    CLAIM_ACTION_CARD = 2;           // 领取月卡当日奖励
+  }
+  ClaimAction action = 1;
+  string order_id = 2;          // Google 订单号，仅用于发货记录
+  string product_id = 3;        // Google Play 商品ID（TplPay.googleId）
+  string purchase_token = 4;    // Google Play 购买 token，全局幂等键
+  int32 tz_offset_minutes = 5;  // 客户端本地时区相对 UTC 的偏移（分钟），用于自然日判定
+}
+
+message PayClaimRewardResponse {
+  int32 code = 1;               // 0 成功；1001 首充已购买过；1002 订单未校验；1003 不可领取；1004 商品未配置；1005 内部错误
+  string msg = 2;
+  reserved 3, 4;                // 原 wallet / items：服务端不再发奖，改由客户端处理奖励后调用 game reward 入库
+  string reward_ids = 5;        // 本次应发放的 TplReward id，逗号分隔，客户端据此本地处理奖励
   string first_charge_json = 6; // Home/FirstCharge 最新内容
   string card_json = 7;         // Home/SevenDayAdvCard 最新内容
 }
